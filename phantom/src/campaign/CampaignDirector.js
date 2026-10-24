@@ -1,4 +1,5 @@
 import { getNarrative, getSpeaker } from './narrative.js';
+import { canReach } from '../utils/interact.js';
 
 /**
  * Authored campaign beats layered over the core mission flow.
@@ -44,6 +45,15 @@ export class CampaignDirector {
 
   begin() {
     this.reset();
+    if (this.level) {
+      this.ui.addArchiveEntry({
+        id: `briefing:${this.level.id}`,
+        kicker: 'MISSION BRIEF',
+        title: this.level.name,
+        body: this.level.brief,
+        speaker: 'MISSION COMMAND',
+      });
+    }
     if (this.narrative.safeBriefing?.length) {
       this.pending.push({ at: 0.35, lines: this.narrative.safeBriefing });
     }
@@ -112,17 +122,31 @@ export class CampaignDirector {
     this._applyEffect(beat);
   }
 
-  getInteractable(position) {
+  /**
+   * Closest readable archive terminal that is actually reachable: correct
+   * floor, inside the facing cone, and with no wall or prop in the way.
+   */
+  getInteractable(position = this.game?.player?.position) {
+    const player = this.game?.player;
+    if (!player) return null;
     let best = null;
-    let bestDistance = 2.8 * 2.8;
+    let bestDistance = Infinity;
     for (const terminal of this.terminals) {
       if (terminal.read || !terminal.active) continue;
       if (terminal.kind === 'finale') continue; // handled by the mission console
-      const dx = terminal.position.x - position.x;
-      const dz = terminal.position.z - position.z;
-      const distance = dx * dx + dz * dz;
-      if (distance < bestDistance) {
-        bestDistance = distance;
+      const reach = canReach({
+        world: this.world,
+        player,
+        target: terminal.position,
+        radius: 2.8,
+        maxVertical: 1.3,
+        minFacing: 0.15,
+        targetHeight: 1.25,
+        clearance: 0.7,
+      });
+      if (!reach.ok) continue;
+      if (reach.distance < bestDistance) {
+        bestDistance = reach.distance;
         best = terminal;
       }
     }

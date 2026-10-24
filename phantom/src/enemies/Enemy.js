@@ -69,6 +69,24 @@ function makeAlertTexture() {
   return texture;
 }
 
+/** Soft halo used to telegraph a marksman/commander charge in-world. */
+function makeChargeTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 96;
+  canvas.height = 96;
+  const ctx = canvas.getContext('2d');
+  const gradient = ctx.createRadialGradient(48, 48, 2, 48, 48, 46);
+  gradient.addColorStop(0, 'rgba(255,255,255,0.95)');
+  gradient.addColorStop(0.32, 'rgba(255,255,255,0.35)');
+  gradient.addColorStop(0.7, 'rgba(255,255,255,0.08)');
+  gradient.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 96, 96);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 export function createEnemyAssets() {
   const armor = new THREE.MeshStandardMaterial({
     color: 0x3f484e,
@@ -119,6 +137,17 @@ export function createEnemyAssets() {
     depthWrite: false,
     toneMapped: false,
   });
+  const chargeTexture = makeChargeTexture();
+  const chargeMaterial = new THREE.SpriteMaterial({
+    map: chargeTexture,
+    color: 0x59c7ff,
+    transparent: true,
+    opacity: 0,
+    depthTest: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+  });
   const blobMaterial = new THREE.MeshBasicMaterial({
     color: 0x000000,
     transparent: true,
@@ -162,6 +191,7 @@ export function createEnemyAssets() {
     cyan,
     gunmetal,
     alertMaterial,
+    chargeMaterial,
     blobMaterial,
     blobGeometry: new THREE.CircleGeometry(0.47, 16),
     geos,
@@ -263,6 +293,16 @@ export class Enemy {
     this.alertMarker.position.y = 2.3;
     this.alertMarker.visible = false;
     this.root.add(this.alertMarker);
+
+    // Marksman / commander charge telegraph: a soft halo that tightens as the
+    // shot charges, so a long-range threat is readable before it fires.
+    this.chargeHalo = new THREE.Sprite(this.assets.chargeMaterial.clone());
+    this.chargeHalo.material.color.setHex(this.roleConfig.visor);
+    this.chargeHalo.scale.set(0.55, 0.55, 1);
+    this.chargeHalo.position.set(0, 1.45, 0);
+    this.chargeHalo.visible = false;
+    this.root.add(this.chargeHalo);
+    this._announcedEngagement = false;
 
     this.hitMeshes = [];
     this.root.traverse((object) => {
@@ -530,6 +570,9 @@ export class Enemy {
     this.visual.scale.set(1, 1, 1);
     this.healthBarGroup.visible = false;
     this.alertMarker.visible = false;
+    this.chargeHalo.visible = false;
+    this.chargeHalo.material.opacity = 0;
+    this._announcedEngagement = false;
     this.muzzleFlash.material.opacity = 0;
     this.visorMaterial.emissiveIntensity = 3.4;
     this.coreMaterial.emissiveIntensity = 2.2;
@@ -751,6 +794,11 @@ export class Enemy {
       }
     }
 
+    if (this.role === 'commander' && this.hasSight && !this._announcedEngagement) {
+      this._announcedEngagement = true;
+      this.manager?.onCommanderEngage?.(this);
+    }
+
     if (distance > this.attackRange) {
       this.setState(STATE.CHASE);
       return;
@@ -797,6 +845,9 @@ export class Enemy {
       this.charging = true;
       this.chargeTimer = this.roleConfig.chargeTime;
       this.muzzleFlash.material.opacity = 0.35;
+      if (this.role === 'marksman' || this.role === 'commander') {
+        this.manager?.onEnemyCharge?.(this);
+      }
     }
   }
 
@@ -928,6 +979,20 @@ export class Enemy {
     } else {
       this.muzzleFlash.scale.setScalar(0.28);
     }
+
+    // In-world charge telegraph only for long-range/precision roles.
+    const telegraph = this.charging && (this.role === 'marksman' || this.role === 'commander');
+    if (telegraph) {
+      const total = this.roleConfig.chargeTime || 0.6;
+      const progress = clamp(1 - this.chargeTimer / total, 0, 1);
+      const pulse = 0.75 + Math.sin(performance.now() * 0.03) * 0.15;
+      this.chargeHalo.visible = true;
+      this.chargeHalo.material.opacity = 0.24 + progress * 0.5;
+      this.chargeHalo.scale.setScalar((0.5 + progress * 0.55) * pulse);
+    } else if (this.chargeHalo.visible) {
+      this.chargeHalo.visible = false;
+      this.chargeHalo.material.opacity = 0;
+    }
   }
 
   _updateMaterials(dt) {
@@ -976,6 +1041,8 @@ export class Enemy {
     this.alertMarker.visible = false;
     this.blobShadow.visible = false;
     this.charging = false;
+    this.chargeHalo.visible = false;
+    this.chargeHalo.material.opacity = 0;
     this.muzzleFlash.material.opacity = 0;
     this.path = [];
     this.velocity.set(0, 0, 0);

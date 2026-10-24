@@ -18,6 +18,7 @@ import { createMaterials } from '../world/materials.js';
 import { DEFAULT_LEVEL_ID, LEVELS, getLevel, getNextLevel } from '../levels/catalog.js';
 import { CampaignDirector } from '../campaign/CampaignDirector.js';
 import { MissionDirector } from '../campaign/MissionDirector.js';
+import { describeReach } from '../utils/interact.js';
 
 const QUALITY_PIXEL_RATIO = { high: 1.4, medium: 1.15, low: 0.9 };
 
@@ -32,7 +33,9 @@ export class Game {
     this.settings = new Settings();
     this.audio = new AudioEngine();
     this.audio.setVolume(this.settings.get('volume'));
+    this._applyBusVolumes();
     this.input = new Input(canvas);
+    this.input.setBindings(this.settings.get('bindings'));
     this.levelId = DEFAULT_LEVEL_ID;
     this.level = getLevel(this.levelId);
 
@@ -56,6 +59,8 @@ export class Game {
     this._fHandled = false;
     this._lastHeartbeat = -10;
     this._lastVitalsKey = '';
+    this._lastMarksmanWarning = -10000;
+    this._lastCommanderPing = -10000;
 
     this._center = new THREE.Vector2(0, 0);
     this._targetRaycaster = new THREE.Raycaster();
@@ -202,6 +207,8 @@ export class Game {
         onKill: (enemy, info) => this._handleEnemyKilled(enemy, info),
         onMissionComplete: () => this._handleAllEnemiesDown(),
         onWave: (info) => this._handleWaveDeployed(info),
+        onTelegraph: (enemy, info) => this._handleEnemyTelegraph(enemy, info),
+        onCommanderEngaged: (enemy, info) => this._handleCommanderEngaged(enemy, info),
       },
     });
   }
@@ -242,17 +249,30 @@ export class Game {
       if (!locked && this.state === 'playing') {
         this._escapeIgnoreUntil = performance.now() + 320;
         this.pauseMission();
+        return;
       }
+      if (!locked && this.state === 'paused') {
+        this.ui.setLockState({ locked: false, visible: true });
+      }
+      if (locked) this.ui.setLockState({ locked: true, visible: false });
     };
-    this.input.onLockError = () => {
+    this.input.onLockError = (reason) => {
       if (this.state === 'playing' || this.state === 'paused') {
+        this.ui.setLockState({ locked: false, visible: true, error: reason || 'blocked' });
         this.ui.showToast('MOUSE CAPTURE BLOCKED // CLICK THE VIEWPORT TO RETRY', 2600);
       }
     };
 
     this.canvas.addEventListener('click', () => {
       if ((this.state === 'playing' || this.state === 'paused') && !this.input.locked) {
-        this.input.requestLock();
+        this.input.requestLock().then((locked) => {
+          this.ui.setLockState({
+            locked,
+            visible: !locked,
+            error: locked ? null : this.input.lastLockError,
+          });
+          if (locked && this.state === 'paused') this.resumeMission();
+        });
       }
     });
 
@@ -265,6 +285,17 @@ export class Game {
           return;
         }
       }
+      const briefingKey = this.settings.get('bindings')?.briefing;
+      if (
+        briefingKey &&
+        event.code === briefingKey &&
+        this.state === 'playing' &&
+        !this.ui.modal
+      ) {
+        event.preventDefault();
+        this.ui.toggleTutorial();
+        return;
+      }
       if (
         (event.code === 'Enter' || event.code === 'NumpadEnter') &&
         this.state === 'paused' &&
@@ -274,7 +305,8 @@ export class Game {
         this.resumeMission();
         return;
       }
-      if (event.code === 'KeyR' && (this.state === 'victory' || this.state === 'defeat') && !this.ui.modal) {
+      const reloadKey = this.settings.get('bindings')?.reload;
+      if (reloadKey && event.code === reloadKey && (this.state === 'victory' || this.state === 'defeat') && !this.ui.modal) {
         event.preventDefault();
         this.restartMission();
       }
@@ -357,6 +389,11 @@ export class Game {
 
     // Pointer lock must be requested inside the original user gesture.
     this.input.requestLock().then((locked) => {
+      this.ui.setLockState({
+        locked,
+        visible: !locked,
+        error: locked ? null : this.input.lastLockError,
+      });
       if (!locked) {
         this.ui.showToast('CLICK THE VIEWPORT TO CAPTURE THE MOUSE', 2600);
       }
@@ -364,6 +401,7 @@ export class Game {
 
     this.audio.unlock().then(() => {
       this.audio.setVolume(this.settings.get('volume'));
+      this._applyBusVolumes();
     });
 
     this.resetMission();
@@ -372,6 +410,11 @@ export class Game {
     this.ui.showToast(this.level.startToast, 2300);
     this.campaign?.begin();
     this.mission?.begin();
+    // The first-run briefing is intentionally shown after the HUD is live, so
+    // it never delays input, pointer lock or the mission camera.
+    if (this.ui.shouldAutoShowTutorial()) {
+      this.ui.showTutorial({ auto: true });
+    }
     this.audio.setPaused(false);
     this.camera.fov = this.settings.get('fov');
     this.camera.updateProjectionMatrix();
@@ -383,9 +426,15 @@ export class Game {
     this.ui.closeModal(true);
     const locked = await this.input.requestLock();
     if (!locked) {
+      this.ui.setLockState({
+        locked: false,
+        visible: true,
+        error: this.input.lastLockError,
+      });
       this.ui.showToast('MOUSE CAPTURE BLOCKED // CLICK THE VIEWPORT', 2600);
       return;
     }
+    this.ui.setLockState({ locked: true, visible: false });
     this.state = 'playing';
     this.ui.hidePause();
     this.audio.setPaused(false);
@@ -398,11 +447,24 @@ export class Game {
     this.audio.setPaused(true);
     this.input.releaseAll();
     this.ui.setIntelPrompt(false);
+    this.ui.hideTutorial({ remember: true });
     this.ui.showPause({
       elapsed: this.gameTime,
       remainingTime: this.mission?.remaining ?? 0,
       remaining: this.enemies.totalRemaining,
       kills: this.kills,
+      objective:
+        document.getElementById('objective-title')?.textContent ||
+        this.mission?.layout?.objective?.hudTitle ||
+        this.level.objective,
+      objectiveStatus: this.mission?.objectiveStatus || 'ACTIVE',
+      objectiveLocked: this.mission?.objectiveLocked || false,
+      objectiveHint: this.mission?.objectiveHint || '',
+    });
+    this.ui.setLockState({
+      locked: Boolean(document.pointerLockElement),
+      visible: true,
+      error: null,
     });
     if (document.pointerLockElement) document.exitPointerLock();
   }
@@ -410,14 +472,20 @@ export class Game {
   restartMission() {
     if (this._starting) return;
     this._starting = true;
-    this.input.requestLock().catch(() => {});
+    this.ui.hidePause();
+    this.ui.closeModal(true);
+    this.input.requestLock().then((locked) => {
+      this.ui.setLockState({
+        locked,
+        visible: !locked,
+        error: locked ? null : this.input.lastLockError,
+      });
+    });
     this.resetMission();
     this.state = 'playing';
     this.ui.enterGame();
-    this.ui.hidePause();
-    this.ui.closeModal(true);
     this.audio.setPaused(false);
-    this.audio.unlock();
+    this.audio.unlock().then(() => this._applyBusVolumes());
     this.ui.showToast('REDEPLOYING // OPERATION RESET', 1800);
     this.campaign?.begin();
     this.mission?.begin();
@@ -448,6 +516,8 @@ export class Game {
     this.enemyTarget = false;
     this._fHandled = false;
     this._lastHeartbeat = -10;
+    this._lastMarksmanWarning = -10000;
+    this._lastCommanderPing = -10000;
     this.campaign?.reset();
     this.player.reset();
     this.weapons.reset();
@@ -455,7 +525,12 @@ export class Game {
     this.effects.reset();
     this.world.resetPickups();
     this.ui.clearTransient();
-    this.ui.updateObjective(0, this.enemies.totalEnemies);
+    this.ui.updateHostiles({
+      remaining: this.enemies.totalRemaining,
+      killed: 0,
+      total: this.enemies.totalEnemies,
+    });
+    this.ui.noteClock(0);
     this.ui.updateHealth(this.player.health, this.player.shield);
     this.ui.updateWeapon(this.weapons.weapon);
     this.ui.updateAmmo({
@@ -476,6 +551,10 @@ export class Game {
   _handleSettingChange(key, value) {
     if (key === 'volume') {
       this.audio.setVolume(value);
+    } else if (key === 'sfxVolume' || key === 'uiVolume' || key === 'ambienceVolume' || key === 'radioVolume') {
+      this._applyBusVolumes();
+    } else if (key === 'bindings') {
+      this.input.setBindings(value);
     } else if (key === 'quality') {
       this._applyQuality();
     } else if (key === 'fov' && (this.state === 'menu' || this.state === 'paused')) {
@@ -484,9 +563,18 @@ export class Game {
     } else if (key === 'reset') {
       this._applyQuality();
       this.audio.setVolume(this.settings.get('volume'));
+      this._applyBusVolumes();
+      this.input.setBindings(this.settings.get('bindings'));
       this.camera.fov = this.settings.get('fov');
       this.camera.updateProjectionMatrix();
     }
+  }
+
+  _applyBusVolumes() {
+    this.audio.setBusVolume('sfx', this.settings.get('sfxVolume'));
+    this.audio.setBusVolume('ui', this.settings.get('uiVolume'));
+    this.audio.setBusVolume('ambience', this.settings.get('ambienceVolume'));
+    this.audio.setBusVolume('radio', this.settings.get('radioVolume'));
   }
 
   _setupDebugApi() {
@@ -582,8 +670,187 @@ export class Game {
       press(code) {
         game.input.pressedKeys.add(code);
       },
+      mouse(button, down = true) {
+        const key = button === 'right' ? 'right' : 'left';
+        game.input.mouse[key] = Boolean(down);
+        game.input.mouse[`${key}Pressed`] = Boolean(down);
+        return { ...game.input.mouse };
+      },
       interactObjective() {
+        const objective = game.mission?.objective;
+        if (objective) {
+          const dx = objective.position.x - game.player.position.x;
+          const dz = objective.position.z - game.player.position.z;
+          game.player.yaw = Math.atan2(-dx, -dz);
+        }
         return game.mission?.interactObjective(game.player.position);
+      },
+      faceTarget(x, z) {
+        game.player.yaw = Math.atan2(-(x - game.player.position.x), -(z - game.player.position.z));
+        game.player.pitch = 0;
+        return game.player.yaw;
+      },
+      faceObjective() {
+        const objective = game.mission?.objective;
+        if (!objective) return null;
+        return this.faceTarget(objective.position.x, objective.position.z);
+      },
+      interactionDebug() {
+        const objective = game.mission?.objective;
+        const player = game.player;
+        const world = game.world;
+        const objectiveReach = objective
+          ? describeReach({
+              world,
+              player,
+              target: objective.position,
+              radius: 2.9,
+              maxVertical: 1.35,
+              minFacing: 0.15,
+              targetHeight: 1.2,
+              clearance: 0.9,
+            })
+          : null;
+        const terminalReach = (game.campaign?.terminals || []).map((terminal) => ({
+          id: terminal.id,
+          read: Boolean(terminal.read),
+          reach: describeReach({
+            world,
+            player,
+            target: terminal.position,
+            radius: 2.8,
+            maxVertical: 1.3,
+            minFacing: 0.15,
+            targetHeight: 1.25,
+            clearance: 0.7,
+          }),
+        }));
+        const medkits = (world.medkits || []).map((medkit, index) => ({
+          index,
+          active: medkit.active,
+          position: medkit.position.toArray().map((value) => Number(value.toFixed(2))),
+          reach: describeReach({
+            world,
+            player,
+            target: medkit.position,
+            radius: 1.35,
+            maxVertical: 1.4,
+            minFacing: 0.1,
+            targetHeight: 0.35,
+            clearance: 0,
+          }),
+        }));
+        return {
+          prompt: game.mission?.getPrompt(player.position) || null,
+          lockedPrompt: game.mission?.getLockedPrompt() || null,
+          objective: objectiveReach,
+          lastMissionDebug: game.mission?.lastInteractDebug || null,
+          terminals: terminalReach,
+          medkits,
+          player: player.getDebugState(),
+        };
+      },
+      uiState() {
+        const read = (id) => document.getElementById(id);
+        return {
+          objectivePhase: read('objective-phase')?.textContent || '',
+          objectiveRole: document.querySelector('.objective-block__role')?.textContent || '',
+          objectiveTitle: read('objective-title')?.textContent || '',
+          objectiveStatus: read('objective-status')?.textContent || '',
+          objectiveLock: read('objective-lock')?.textContent || '',
+          objectiveLockVisible: read('objective-lock') ? !read('objective-lock').hidden : false,
+          objectiveHint: read('objective-hint')?.textContent || '',
+          hostiles: read('hostiles-remaining')?.textContent || '',
+          kills: read('kill-count')?.textContent || '',
+          timer: read('timer')?.textContent || '',
+          navLabel: read('mission-nav-label')?.textContent || '',
+          navFloor: read('mission-nav-floor')?.textContent || '',
+          navVertical: read('mission-nav-vertical-text')?.textContent || '',
+          navVerticalVisible: read('mission-nav-vertical') ? !read('mission-nav-vertical').hidden : false,
+          navVisible: read('mission-nav')?.classList.contains('is-visible') || false,
+          bannerKicker: read('event-banner-kicker')?.textContent || '',
+          bannerTitle: read('event-banner-title')?.textContent || '',
+          bannerVisible: read('event-banner')?.classList.contains('is-visible') || false,
+          threatTitle: read('threat-title')?.textContent || '',
+          threatVisible: read('threat-alert')?.classList.contains('is-visible') || false,
+          tutorialVisible: read('tutorial')?.classList.contains('is-visible') || false,
+          lockPromptVisible: read('lock-prompt')?.classList.contains('is-visible') || false,
+          pauseHidden: read('pause')?.hidden ?? true,
+          pauseObjective: read('pause-objective')?.textContent || '',
+          pauseRadioCount: read('pause-radio-count')?.textContent || '',
+          pauseArchiveCount: read('pause-archive-count')?.textContent || '',
+          radioLogRows: document.querySelectorAll('#pause-radio-list .radio-log__row').length,
+          archiveRows: document.querySelectorAll('#pause-archive-list .archive-log__row').length,
+          rootClasses: document.documentElement.className,
+          inputBindings: { ...game.input.bindings },
+        };
+      },
+      setSetting(key, value) {
+        game.settings.set(key, value);
+        game.ui.syncSettings();
+        game._handleSettingChange(key, value);
+        return game.settings.get(key);
+      },
+      requestLock() {
+        return game.input.requestLock().then((locked) => ({
+          locked,
+          state: game.input.lockState,
+          error: game.input.lastLockError,
+          raw: game.input.rawMouseSupported,
+          pointerLockElement: Boolean(document.pointerLockElement),
+        }));
+      },
+      lockSnapshot() {
+        return {
+          locked: game.input.locked,
+          state: game.input.lockState,
+          error: game.input.lastLockError,
+          raw: game.input.rawMouseSupported,
+          supported: game.input.supportsPointerLock,
+          pointerLockElement: document.pointerLockElement === game.canvas,
+        };
+      },
+      probeBlocked(ax, ay, az, bx, by, bz) {
+        return game.world.isLineBlocked(
+          new THREE.Vector3(ax, ay, az),
+          new THREE.Vector3(bx, by, bz),
+        );
+      },
+      collidersNear(x, z, radius = 4) {
+        return game.world.colliders
+          .filter((collider) => {
+            const b = collider.box;
+            return (
+              x >= b.min.x - radius &&
+              x <= b.max.x + radius &&
+              z >= b.min.z - radius &&
+              z <= b.max.z + radius &&
+              b.max.y > 0.8
+            );
+          })
+          .map((collider) => ({
+            name: collider.name || '',
+            min: collider.box.min.toArray().map((v) => Number(v.toFixed(2))),
+            max: collider.box.max.toArray().map((v) => Number(v.toFixed(2))),
+          }));
+      },
+      showTutorial() {
+        game.ui.showTutorial();
+        return game.ui.tutorialVisible;
+      },
+      hideTutorial() {
+        game.ui.hideTutorial({ remember: true });
+        return game.ui.tutorialVisible;
+      },
+      pause() {
+        game.pauseMission();
+        return game.state;
+      },
+      resume() {
+        return game.resumeMission().then(() => game.state);
+      },
+      setState(state) {
+        game.state = state;
       },
       setRemaining(seconds) {
         if (!game.mission) return false;
@@ -638,9 +905,6 @@ export class Game {
           mission: game.mission?.getSnapshot(),
           time: Number(game.gameTime.toFixed(2)),
         };
-      },
-      setState(state) {
-        game.state = state;
       },
       selectLevel(id) {
         game.selectLevel(id);
@@ -917,19 +1181,71 @@ export class Game {
     this.kills += 1;
     this.currentStreak += 1;
     this.bestStreak = Math.max(this.bestStreak, this.currentStreak);
-    this.ui.updateObjective(this.kills, this.enemies.totalEnemies);
+    this.ui.updateHostiles({
+      remaining: this.enemies.totalRemaining,
+      killed: this.kills,
+      total: this.enemies.totalEnemies,
+    });
     const roleLabel = enemy.role === 'commander' ? 'WARDEN-CLASS' : String(enemy.role || 'SENTINEL').toUpperCase();
     this.ui.addKillFeed(`${roleLabel}-${enemy.spawn.id.split('-')[1] || enemy.spawn.id}`);
     this.audio.kill();
     this.ui.flashHit();
+    if (enemy.role === 'commander') {
+      this.ui.hideThreatAlert();
+      this.ui.showToast('COMMAND SIGNAL TERMINATED // WARDEN OFFLINE', 2400);
+      this.ui.showEventBanner({
+        id: 'commander-down',
+        kicker: 'COMMAND-GRADE SIGNAL',
+        title: 'COMMANDER DOWN',
+        sub: 'SENTINEL COMMAND NETWORK DEGRADED',
+        accent: 'red',
+        hold: 3400,
+      });
+      this.audio.commanderDown();
+      return;
+    }
     this.ui.showToast(
-      enemy.role === 'commander'
-        ? 'COMMAND SIGNAL TERMINATED // WARDEN OFFLINE'
-        : info.headshot
-          ? 'CRITICAL NEUTRALIZATION // HEADSHOT'
-          : 'HOSTILE SIGNAL NEUTRALIZED',
+      info.headshot
+        ? 'CRITICAL NEUTRALIZATION // HEADSHOT'
+        : 'HOSTILE SIGNAL NEUTRALIZED',
       1200,
     );
+  }
+
+  _handleEnemyTelegraph(enemy, info = {}) {
+    if (this.state !== 'playing' || enemy.role !== 'marksman') return;
+    const now = performance.now();
+    if (now - this._lastMarksmanWarning < 2200) return;
+    if (info.distance !== null && info.distance > 40) return;
+    this._lastMarksmanWarning = now;
+    const bearing = this.ui.relativeBearing(enemy.position, this.player.position, this.player.yaw);
+    this.ui.showThreatAlert({
+      title: 'MARKSMAN LOCK',
+      sub: info.distance !== null
+        ? `LONG-RANGE CHARGE // ${Math.round(info.distance)} M — BREAK LINE OF SIGHT`
+        : 'LONG-RANGE CHARGE // BREAK LINE OF SIGHT',
+      accent: 'amber',
+      bearing,
+      duration: 2600,
+    });
+    this.audio.marksmanWarning();
+  }
+
+  _handleCommanderEngaged(enemy, info = {}) {
+    if (this.state !== 'playing') return;
+    if (this._lastCommanderPing && performance.now() - this._lastCommanderPing < 12000) return;
+    this._lastCommanderPing = performance.now();
+    const bearing = this.ui.relativeBearing(enemy.position, this.player.position, this.player.yaw);
+    this.ui.showThreatAlert({
+      title: 'COMMANDER ACTIVE',
+      sub: info.distance !== null
+        ? `COMMAND-GRADE SIGNAL // ${Math.round(info.distance)} M — EXPECT ESCORT`
+        : 'COMMAND-GRADE SIGNAL // EXPECT ESCORT',
+      accent: 'red',
+      bearing,
+      duration: 3000,
+    });
+    this.audio.commanderAlert();
   }
 
   _handleAllEnemiesDown() {
@@ -997,7 +1313,7 @@ export class Game {
 
   _checkInteractions() {
     this._fHandled = false;
-    const pressed = this.input.wasPressed('KeyF');
+    const pressed = this.input.actionPressed('interact');
     if (this.ui.intelOpen && pressed) {
       this.ui.hideIntel();
       this._fHandled = true;
@@ -1019,6 +1335,23 @@ export class Game {
       return;
     }
 
+    // Latched Citadel console: show the reason, never accept the interaction.
+    const lockedPrompt = this.mission?.getLockedPrompt();
+    if (lockedPrompt) {
+      this.ui.setIntelPrompt(true, {
+        label: lockedPrompt.label,
+        action: '',
+        key: false,
+        locked: true,
+      });
+      this.ui.setPickupPrompt(false);
+      if (pressed) {
+        this.ui.showToast(lockedPrompt.label, 2200);
+        this.audio.uiClick();
+      }
+      return;
+    }
+
     const terminal = this.campaign?.getInteractable(this.player.position);
     if (terminal) {
       this.ui.setIntelPrompt(true, {
@@ -1035,7 +1368,7 @@ export class Game {
     }
     this.ui.setIntelPrompt(false);
 
-    const medkit = this.world.tryPickupMedkit(this.player.position);
+    const medkit = this.world.tryPickupMedkit(this.player.position, this.player);
     if (medkit && this.player.health < this.player.maxHealth) {
       if (this.pickupTarget !== medkit) {
         this.pickupTarget = medkit;
@@ -1147,6 +1480,7 @@ export class Game {
     if (this._hudAccumulator >= 0.08) {
       this._hudAccumulator = 0;
       if (this.mission) {
+        this.ui.noteClock(this.mission.elapsed);
         this.ui.setTimer(this.mission.remaining, {
           frozen: !this.mission.started,
           label: this.mission.started ? 'TIME TO EXFIL' : 'EXFIL WINDOW',

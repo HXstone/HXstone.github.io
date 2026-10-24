@@ -11,6 +11,8 @@ export class AudioEngine {
     this.master = null;
     this.comp = null;
     this.ambientGain = null;
+    this.buses = {};
+    this.busVolumes = { sfx: 0.9, ui: 0.8, ambience: 0.85, radio: 0.9 };
     this.volume = 0.65;
     this.ready = false;
     this._noiseBuffer = null;
@@ -44,6 +46,15 @@ export class AudioEngine {
       this.master = this.ctx.createGain();
       this.master.gain.value = this.volume;
 
+      // Independent buses: weapon/world effects, interface, ambience and radio.
+      // Master volume scales all of them; each bus can be set separately.
+      for (const [name, value] of Object.entries(this.busVolumes)) {
+        const bus = this.ctx.createGain();
+        bus.gain.value = value;
+        bus.connect(this.master);
+        this.buses[name] = bus;
+      }
+
       this.master.connect(this.comp);
       this.comp.connect(this.ctx.destination);
       this._noiseBuffer = this._createNoiseBuffer(2.2);
@@ -62,6 +73,23 @@ export class AudioEngine {
     if (this.master && this.ctx) {
       this.master.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.08);
     }
+  }
+
+  /**
+   * @param {'sfx'|'ui'|'ambience'|'radio'} bus
+   * @param {number} value 0..1
+   */
+  setBusVolume(bus, value) {
+    if (!(bus in this.busVolumes)) return this.busVolumes[bus];
+    const clamped = clamp(Number(value), 0, 1);
+    this.busVolumes[bus] = clamped;
+    const node = this.buses[bus];
+    if (node && this.ctx) node.gain.setTargetAtTime(clamped, this.ctx.currentTime, 0.08);
+    return clamped;
+  }
+
+  bus(name) {
+    return this.buses[name] || this.master;
   }
 
   setPaused(paused) {
@@ -90,11 +118,11 @@ export class AudioEngine {
     return source;
   }
 
-  _panner(pan = 0) {
-    if (!this.ctx.createStereoPanner) return null;
+  _panner(pan = 0, busName = 'sfx') {
+    if (!this.ctx.createStereoPanner) return this.bus(busName);
     const panner = this.ctx.createStereoPanner();
     panner.pan.value = clamp(pan, -1, 1);
-    panner.connect(this.master);
+    panner.connect(this.bus(busName));
     return panner;
   }
 
@@ -115,7 +143,7 @@ export class AudioEngine {
 
     this.ambientGain = ctx.createGain();
     this.ambientGain.gain.value = 0.05;
-    this.ambientGain.connect(this.master);
+    this.ambientGain.connect(this.bus('ambience'));
 
     // Low industrial hum.
     const droneGain = ctx.createGain();
@@ -171,7 +199,7 @@ export class AudioEngine {
     const ctx = this.ctx;
     const now = ctx.currentTime;
     const isPistol = kind === 'pistol';
-    const output = this._panner(pan) || this.master;
+    const output = this._panner(pan) || this.bus('sfx');
 
     // Crack: filtered noise transient.
     const noise = this._noiseSource();
@@ -215,21 +243,21 @@ export class AudioEngine {
   }
 
   reloadStart() {
-    this._click(0.06, 480, 0.08);
-    setTimeout(() => this._click(0.05, 330, 0.07), 120);
+    this._click(0.06, 480, 0.08, 'sfx');
+    setTimeout(() => this._click(0.05, 330, 0.07, 'sfx'), 120);
   }
 
   reloadMag() {
-    this._click(0.1, 240, 0.11);
-    setTimeout(() => this._click(0.07, 410, 0.05), 60);
+    this._click(0.1, 240, 0.11, 'sfx');
+    setTimeout(() => this._click(0.07, 410, 0.05, 'sfx'), 60);
   }
 
   reloadEnd() {
-    this._click(0.09, 620, 0.05);
-    setTimeout(() => this._click(0.08, 760, 0.04), 55);
+    this._click(0.09, 620, 0.05, 'sfx');
+    setTimeout(() => this._click(0.08, 760, 0.04, 'sfx'), 55);
   }
 
-  _click(volume, frequency, duration) {
+  _click(volume, frequency, duration, busName = 'ui') {
     if (!this.ready) return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
@@ -246,7 +274,7 @@ export class AudioEngine {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     osc.connect(filter);
     filter.connect(gain);
-    gain.connect(this.master);
+    gain.connect(this.bus(busName));
     osc.start(now);
     osc.stop(now + duration + 0.02);
   }
@@ -263,7 +291,7 @@ export class AudioEngine {
     gain.gain.setValueAtTime(0.11, t);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
     osc.connect(gain);
-    gain.connect(this.master);
+    gain.connect(this.bus('sfx'));
     osc.start(t);
     osc.stop(t + 0.1);
 
@@ -275,7 +303,7 @@ export class AudioEngine {
       pingGain.gain.setValueAtTime(0.045, t + 0.015);
       pingGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
       ping.connect(pingGain);
-      pingGain.connect(this.master);
+      pingGain.connect(this.bus('sfx'));
       ping.start(t + 0.015);
       ping.stop(t + 0.13);
     }
@@ -295,7 +323,7 @@ export class AudioEngine {
       gain.gain.linearRampToValueAtTime(0.09, start + 0.012);
       gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.22);
       osc.connect(gain);
-      gain.connect(this.master);
+      gain.connect(this.bus('sfx'));
       osc.start(start);
       osc.stop(start + 0.24);
     });
@@ -305,7 +333,7 @@ export class AudioEngine {
     if (!this.ready) return;
     const ctx = this.ctx;
     const t = ctx.currentTime;
-    const output = this._panner(pan) || this.master;
+    const output = this._panner(pan) || this.bus('sfx');
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     const filter = ctx.createBiquadFilter();
@@ -336,7 +364,7 @@ export class AudioEngine {
     gain.gain.setValueAtTime(0.2 * clamp(severity, 0.4, 2), t);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
     osc.connect(gain);
-    gain.connect(this.master);
+    gain.connect(this.bus('sfx'));
     osc.start(t);
     osc.stop(t + 0.42);
 
@@ -349,7 +377,7 @@ export class AudioEngine {
     ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
     noise.connect(nf);
     nf.connect(ng);
-    ng.connect(this.master);
+    ng.connect(this.bus('sfx'));
     noise.start(t);
     noise.stop(t + 0.17);
   }
@@ -368,13 +396,13 @@ export class AudioEngine {
     gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
     noise.connect(filter);
     filter.connect(gain);
-    gain.connect(this.master);
+    gain.connect(this.bus('sfx'));
     noise.start(t);
     noise.stop(t + 0.1);
   }
 
   jump() {
-    this._click(0.035, 190, 0.08);
+    this._click(0.035, 190, 0.08, 'sfx');
   }
 
   land() {
@@ -390,7 +418,7 @@ export class AudioEngine {
     gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
     noise.connect(filter);
     filter.connect(gain);
-    gain.connect(this.master);
+    gain.connect(this.bus('sfx'));
     noise.start(t);
     noise.stop(t + 0.17);
   }
@@ -399,7 +427,7 @@ export class AudioEngine {
     if (!this.ready) return;
     const ctx = this.ctx;
     const t = ctx.currentTime;
-    const output = this._panner(pan) || this.master;
+    const output = this._panner(pan) || this.bus('sfx');
     const noise = this._noiseSource();
     const filter = ctx.createBiquadFilter();
     filter.type = 'highpass';
@@ -418,7 +446,7 @@ export class AudioEngine {
     if (!this.ready) return;
     const ctx = this.ctx;
     const t = ctx.currentTime;
-    const output = this._panner(pan) || this.master;
+    const output = this._panner(pan) || this.bus('sfx');
 
     const noise = this._noiseSource();
     const low = ctx.createBiquadFilter();
@@ -461,7 +489,7 @@ export class AudioEngine {
       gain.gain.linearRampToValueAtTime(0.07, start + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.25);
       osc.connect(gain);
-      gain.connect(this.master);
+      gain.connect(this.bus('sfx'));
       osc.start(start);
       osc.stop(start + 0.27);
     });
@@ -489,7 +517,7 @@ export class AudioEngine {
       gain.gain.linearRampToValueAtTime(0.075, start + 0.05);
       gain.gain.exponentialRampToValueAtTime(0.0001, start + 1.2);
       osc.connect(gain);
-      gain.connect(this.master);
+      gain.connect(this.bus('sfx'));
       osc.start(start);
       osc.stop(start + 1.25);
     });
@@ -513,7 +541,7 @@ export class AudioEngine {
       gain.gain.exponentialRampToValueAtTime(0.0001, start + 1.4);
       osc.connect(filter);
       filter.connect(gain);
-      gain.connect(this.master);
+      gain.connect(this.bus('sfx'));
       osc.start(start);
       osc.stop(start + 1.45);
     });
@@ -533,10 +561,142 @@ export class AudioEngine {
       gain.gain.linearRampToValueAtTime(0.18, start + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.16);
       osc.connect(gain);
-      gain.connect(this.master);
+      gain.connect(this.bus('sfx'));
       osc.start(start);
       osc.stop(start + 0.18);
     }
+  }
+
+  /** Rising confirmation sting when the primary objective is secured. */
+  objectiveComplete() {
+    if (!this.ready) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    [261.63, 392.0, 523.25, 784.0].forEach((frequency, index) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = index === 3 ? 'triangle' : 'sine';
+      osc.frequency.value = frequency;
+      const start = t + index * 0.085;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(0.065, start + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.85);
+      osc.connect(gain);
+      gain.connect(this.bus('sfx'));
+      osc.start(start);
+      osc.stop(start + 0.9);
+    });
+  }
+
+  /** Two-tone extraction alarm. Deliberately short so it cannot mask combat. */
+  extractionActive() {
+    if (!this.ready) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    for (let pulse = 0; pulse < 2; pulse += 1) {
+      const start = t + pulse * 0.36;
+      [740, 520].forEach((frequency, index) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.value = frequency;
+        const at = start + index * 0.13;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = frequency * 1.2;
+        filter.Q.value = 2;
+        gain.gain.setValueAtTime(0.0001, at);
+        gain.gain.linearRampToValueAtTime(0.045, at + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.16);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.bus('sfx'));
+        osc.start(at);
+        osc.stop(at + 0.18);
+      });
+    }
+  }
+
+  /** High, tight warning that a marksman has begun charging a shot. */
+  marksmanWarning() {
+    if (!this.ready) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(1860, t);
+    osc.frequency.exponentialRampToValueAtTime(1240, t + 0.18);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(0.055, t + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+    osc.connect(gain);
+    gain.connect(this.bus('sfx'));
+    osc.start(t);
+    osc.stop(t + 0.26);
+
+    const sub = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.value = 92;
+    subGain.gain.setValueAtTime(0.09, t);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    sub.connect(subGain);
+    subGain.connect(this.bus('sfx'));
+    sub.start(t);
+    sub.stop(t + 0.24);
+  }
+
+  /** Command-grade presence: a low, slow horn under the mix. */
+  commanderAlert() {
+    if (!this.ready) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    [73.42, 110.0, 146.83].forEach((frequency, index) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const filter = ctx.createBiquadFilter();
+      osc.type = 'sawtooth';
+      osc.frequency.value = frequency;
+      filter.type = 'lowpass';
+      filter.frequency.value = 320 + index * 90;
+      filter.Q.value = 1.4;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.05, t + 0.12);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.bus('sfx'));
+      osc.start(t);
+      osc.stop(t + 1.15);
+    });
+  }
+
+  /** Heavier, resolved variant of the kill sting for command units. */
+  commanderDown() {
+    if (!this.ready) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    [392, 293.66, 196, 146.83].forEach((frequency, index) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = index > 1 ? 'sine' : 'triangle';
+      osc.frequency.value = frequency;
+      const start = t + index * 0.075;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(0.085, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.7);
+      osc.connect(gain);
+      gain.connect(this.bus('sfx'));
+      osc.start(start);
+      osc.stop(start + 0.75);
+    });
+  }
+
+  /** Soft channel-open tick when a radio subtitle is delivered. */
+  radioBeep() {
+    if (!this.ready) return;
+    this._click(0.022, 1320, 0.035, 'radio');
   }
 
   setLowHealth(active) {

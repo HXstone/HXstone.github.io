@@ -61,6 +61,8 @@ export class Player {
     this.lookDX = 0;
     this.lookDY = 0;
     this.speedRatio = 0;
+    this.adsToggled = false;
+    this.sprintToggled = false;
 
     this._tmpForward = new THREE.Vector3();
     this._tmpRight = new THREE.Vector3();
@@ -84,6 +86,8 @@ export class Player {
     this.invulnerable = false;
     this.sprinting = false;
     this.aiming = false;
+    this.adsToggled = false;
+    this.sprintToggled = false;
     this.lastDamageAt = -100;
     this.bobPhase = 0;
     this.bobAmount = 0;
@@ -118,13 +122,29 @@ export class Player {
     }
 
     this.accumulatedTime += dt;
-    this.aiming = this.input.mouse.right && !this.sprinting;
+    this._updateAimState();
 
     this._updateLook(dt);
     this._updateMovement(dt);
     this._updateShield(dt);
     this._updateCameraEffects(dt);
     this._applyCamera();
+  }
+
+  /**
+   * Aim can be held (default) or toggled. Toggle state is cleared by sprinting
+   * so the movement and aim modes cannot fight each other.
+   */
+  _updateAimState() {
+    const toggle = this.settings.get('adsMode') === 'toggle';
+    if (toggle) {
+      if (this.input.mouse.rightPressed) this.adsToggled = !this.adsToggled;
+      if (this.sprinting) this.adsToggled = false;
+      this.aiming = this.adsToggled;
+    } else {
+      this.adsToggled = false;
+      this.aiming = this.input.mouse.right && !this.sprinting;
+    }
   }
 
   _updateLook(dt) {
@@ -151,12 +171,24 @@ export class Player {
   }
 
   _updateMovement(dt) {
-    const forwardInput = (this.input.isDown('KeyW') ? 1 : 0) - (this.input.isDown('KeyS') ? 1 : 0);
-    const rightInput = (this.input.isDown('KeyD') ? 1 : 0) - (this.input.isDown('KeyA') ? 1 : 0);
-    const wantsSprint = this.input.isDown('ShiftLeft') || this.input.isDown('ShiftRight');
+    const forwardInput =
+      (this.input.actionDown('forward') ? 1 : 0) - (this.input.actionDown('back') ? 1 : 0);
+    const rightInput =
+      (this.input.actionDown('right') ? 1 : 0) - (this.input.actionDown('left') ? 1 : 0);
+
+    const toggleSprint = this.settings.get('sprintMode') === 'toggle';
+    let wantsSprint;
+    if (toggleSprint) {
+      if (this.input.actionPressed('sprint')) this.sprintToggled = !this.sprintToggled;
+      if (this.aiming) this.sprintToggled = false;
+      wantsSprint = this.sprintToggled;
+    } else {
+      this.sprintToggled = false;
+      wantsSprint = this.input.actionDown('sprint');
+    }
     const hasInput = forwardInput !== 0 || rightInput !== 0;
 
-    this.sprinting = wantsSprint && hasInput && !this.input.mouse.right && forwardInput > -0.1;
+    this.sprinting = wantsSprint && hasInput && !this.aiming && forwardInput > -0.1;
 
     let speed = this.sprinting ? this.sprintSpeed : this.walkSpeed;
     if (this.aiming) speed *= 0.62;
@@ -174,7 +206,7 @@ export class Player {
     this.velocity.x = damp(this.velocity.x, desired.x, acceleration, dt);
     this.velocity.z = damp(this.velocity.z, desired.z, acceleration, dt);
 
-    if (this.grounded && this.input.wasPressed('Space')) {
+    if (this.grounded && this.input.actionPressed('jump')) {
       this.velocity.y = this.jumpSpeed;
       this.grounded = false;
       this.audio.jump();

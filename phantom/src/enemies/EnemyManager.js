@@ -200,6 +200,33 @@ export class EnemyManager {
     }
   }
 
+  /**
+   * Forward long-range charge telegraphs to the game so the HUD can warn about
+   * a marksman before the shot lands. The manager does not decide the warning.
+   */
+  onEnemyCharge(enemy) {
+    if (!this.combatEnabled || !this.callbacks.onTelegraph) return;
+    const player = this.playerReference;
+    this.callbacks.onTelegraph(enemy, {
+      role: enemy.role,
+      distance: player ? enemy.position.distanceTo(player.position) : null,
+      hasSight: enemy.hasSight,
+    });
+  }
+
+  onCommanderEngage(enemy) {
+    if (!this.combatEnabled || !this.callbacks.onCommanderEngaged) return;
+    const player = this.playerReference;
+    this.callbacks.onCommanderEngaged(enemy, {
+      distance: player ? enemy.position.distanceTo(player.position) : null,
+    });
+  }
+
+  /** True while a command-grade sentinel is alive. Drives a HUD status chip. */
+  get commanderActive() {
+    return this.enemies.some((enemy) => enemy.alive && enemy.role === 'commander');
+  }
+
   fireProjectile(enemy, player) {
     const projectile = this.projectiles[this._projectileCursor];
     this._projectileCursor = (this._projectileCursor + 1) % this.projectiles.length;

@@ -18,6 +18,12 @@ Built with **Three.js + Vite**, procedural geometry/materials and Web Audio. No 
 
 ![Active extraction pad](screenshots/extraction.jpg)
 
+![Pause radio transcript](screenshots/pause-radio.jpg)
+
+![Pause archive log](screenshots/pause-archive.jpg)
+
+![Citadel uplink lock reason](screenshots/citadel-locked.jpg)
+
 ![Recovered archive terminal](screenshots/intel.jpg)
 
 ## Quick start
@@ -53,16 +59,19 @@ Vite uses `base: './'`, so the build also works under other static sub-paths. Se
 | `W A S D` | Move |
 | Mouse | Look / aim |
 | Left mouse | Fire |
-| Right mouse | Aim down sights |
+| Right mouse | Aim down sights (hold or toggle) |
 | `R` | Reload |
-| `Shift` | Sprint |
+| `Shift` | Sprint (hold or toggle) |
 | `Space` | Jump |
 | `1` / `2` / `Q` / wheel | Switch rifle / sidearm |
 | `F` | Read/close archive, secure the primary objective, collect a biocell |
+| `H` | Show / hide the field briefing |
 | `Esc` | Pause / release mouse |
 | `R` (end screen) | Redeploy |
 
-Pointer lock must be granted when **START MISSION** is clicked. If it is denied, click the viewport once to retry.
+Movement, combat and interaction keys are rebindable in **SETTINGS → KEY BINDINGS**; assigning a key already in use swaps the two actions. Sprint and aim can be held or toggled, and every key hint in the HUD, tutorial and controls card updates from the live binding map. `Esc` and the mouse buttons stay fixed because the browser reserves Escape for releasing pointer lock.
+
+Pointer lock is requested with `unadjustedMovement` first. If the platform rejects that option, the game immediately retries the standard `requestPointerLock()` inside the same user gesture, so mouse capture still works. If the browser blocks capture entirely, the HUD shows a click-to-recapture prompt and the pause panel keeps a retry note instead of failing silently.
 
 ## Campaign
 
@@ -158,17 +167,32 @@ The other operations remain intentionally flatter but use their own spatial iden
 
 ## HUD and mission feedback
 
-The existing visual language is preserved. New gameplay information is folded into it:
+The existing visual language is preserved. Gameplay information is folded into it and, crucially, the objective is never mixed up with the kill count:
 
+- **Primary objective block:** a `PRIMARY OBJECTIVE` label, the objective title, and an explicit status chip (`STANDBY / PENDING / LOCKED / SECURED / FAILED`). The progress rail tracks objective completion only; clearing hostiles never moves it.
+- **Hostiles and kills are separate readouts:** `HOSTILES` (still alive) in the objective block and a dedicated `KILLS / NOT VICTORY` cell in the mission stats, next to the `EXFIL WINDOW` timer. The hint line states the rule directly: *kills do not end the mission — secure the objective*.
+- **Lock reasons:** when the Citadel uplink is latched the objective block, nav label and interaction prompt all read `UPLINK LOCKED // ELIMINATE COMMAND GUARD`. The prompt shows no key because the console cannot accept input yet.
 - Safe-zone / active / extraction state in the objective kicker.
 - Frozen `EXFIL WINDOW` timer before the threshold; live `TIME TO EXFIL` countdown after it.
-- A compact objective/extraction waypoint below the compass, with relative bearing, distance and `L2` when the target is upstairs.
-- Existing radio subtitle strip and archive card for story delivery.
-- Existing objective console prompt with `F`.
+- A stair-aware waypoint below the compass: relative bearing, floor badge, distance, and when the target is upstairs or downstairs, `ASCEND`/`DESCEND // <STAIR NAME> · <DISTANCE>`. It currently finds the authored stair that connects the player's level to the target level and points at its landing.
+- **Mission event banner** for primary objective complete, extraction active, uplink exposed and commander down, with restrained audio stings that respect the weapon/interface/ambience buses.
+- **Threat warnings:** marksman charges produce a directional `MARKSMAN LOCK` warning, a soft in-world charge halo and a high-priority cue; command-grade sentinels announce `COMMANDER ACTIVE` once engaged.
 - Level-specific extraction labels and physical pads with pylons, rings and a restrained beacon.
 - Level-specific failure copy for clock expiry versus player death.
 
-The menu, HUD typography, color palette, pointer-lock controls and weapon handling are unchanged.
+## Onboarding, pause logs and accessibility
+
+- **First-deployment briefing:** a non-blocking card shows on the first mission only. It explains pointer lock, the safe zone, the single countdown, `F` interaction, reload/weapon switching and the physical extraction rule. It never takes pointer events or focus, sits clear of the objective block, stats, radio strip and weapon panel, and disappears when the player crosses the threshold. `H` re-opens it; the **FIELD BRIEFING** setting re-arms it.
+- **Pause radio log:** every subtitle line delivered this deployment is kept in the pause menu with its mission timestamp, speaker and full text, including lines whose on-screen strip has already faded.
+- **Pause archive log:** the mission brief and every recovered archive terminal are readable in full from the pause menu, independent of the transient intel card.
+- **Interaction reach:** objective consoles, archive terminals and biocells require horizontal range, matching floor, a facing cone and an unobstructed eye-level ray. A floor slab, perimeter wall or solid prop between the player and the target suppresses the prompt.
+- **Key bindings:** per-action remapping with duplicate-key swapping and per-action reset.
+- **Sprint / ADS modes:** hold or toggle, applied live without a restart.
+- **Subtitle controls:** on/off plus standard/large size; the pause transcript remains available when subtitles are off.
+- **High-contrast HUD:** solid backplates, brighter text, thicker crosshair and de-emphasised scanline/grain overlays.
+- **Colour-vision palettes:** default, deuteranopia, protanopia and tritanopia remap hostile/friendly/warning hues while keeping the blacksite surfaces and typography. Objective, extraction and threat states also carry text labels, so colour is never the only cue.
+- **Independent volume buses:** master, weapons & impacts, interface, ambience and radio are separate gains.
+- **Reduced motion:** shortens HUD transitions, event-banner movement and weapon sway; keyboard focus is trapped inside pause, end and modal dialogs.
 
 ## Project structure
 
@@ -179,19 +203,20 @@ phantom/
 │  ├─ main.js               # boot, platform checks, WebGL error fallback
 │  ├─ core/
 │  │  ├─ Game.js            # game loop, level switching, event wiring, debug API
-│  │  ├─ Input.js           # pointer lock, mouse look, keyboard/wheel state
-│  │  ├─ AudioEngine.js     # procedural Web Audio graph
+│  │  ├─ Input.js           # pointer lock fallback, action-based keyboard/mouse state
+│  │  ├─ Bindings.js        # rebindable actions, defaults, validation and key labels
+│  │  ├─ AudioEngine.js     # procedural Web Audio graph with five volume buses
 │  │  └─ Settings.js        # validated localStorage settings
-│  ├─ player/Player.js      # movement, collision, jump, step-up, barrier
+│  ├─ player/Player.js      # movement, collision, jump, step-up, barrier, hold/toggle modes
 │  ├─ weapons/              # procedural weapon model + hitscan combat
 │  ├─ enemies/
-│  │  ├─ Enemy.js           # sentinel model, animation, perception, combat FSM
-│  │  ├─ EnemyManager.js    # squad, floor navs, projectiles, deferred reserves
+│  │  ├─ Enemy.js           # sentinel model, animation, perception, combat FSM, charge halo
+│  │  ├─ EnemyManager.js    # squad, floor navs, projectiles, deferred reserves, threat events
 │  │  └─ NavigationGrid.js  # collider-derived floor-aware grid + A*
 │  ├─ campaign/
 │  │  ├─ narrative.js       # characters, radio script, terminal copy, story beats
 │  │  ├─ CampaignDirector.js# radio, terminals, alarm/reserve story beats
-│  │  └─ MissionDirector.js # authoritative state, timer, objective, extraction
+│  │  └─ MissionDirector.js # authoritative state, timer, objective, extraction, stairs
 │  ├─ levels/
 │  │  ├─ catalog.js         # operation metadata, briefing copy, time limits
 │  │  └─ layouts.js         # authored layouts, decks, stairs, story props
@@ -199,8 +224,9 @@ phantom/
 │  │  ├─ World.js           # SITE-09, mission props, vertical kit, collisions
 │  │  ├─ materials.js       # shared PBR palette
 │  │  └─ TextureFactory.js  # procedural textures and signage
-│  ├─ ui/UI.js              # HUD/menu renderer and accessibility wiring
-│  └─ styles/               # design tokens, HUD, menus, responsive rules
+│  ├─ ui/UI.js              # HUD/menu/briefing/transcripts and accessibility wiring
+│  ├─ utils/interact.js     # range + floor + facing + raycast interaction gate
+│  └─ styles/               # design tokens, HUD, menus, responsive and a11y rules
 └─ vite.config.js
 ```
 
@@ -208,10 +234,11 @@ Each operation is merged by material at load time into a few batches while origi
 
 ## Persistence
 
-- Settings: `phantom.settings.v1`.
+- Settings: `phantom.settings.v1` (now includes bindings, hold/toggle modes, subtitle options, high contrast, colour palette and the five volume buses). Corrupted or duplicate key maps fall back to defaults as a whole rather than disabling a control.
+- First-deployment briefing seen flag: `phantom.tutorialSeen.v1`.
 - Best extraction time and completed operations: `phantom.bestTimes.v1`, `phantom.completed.v1`.
 - The original single-mission `phantom.bestTime.v1` value is migrated to SITE-09 on first read.
-- Story progress is intentionally not saved: each operation is replayable from its safe zone, and restart fully resets its mission state.
+- Story progress is intentionally not saved: each operation is replayable from its safe zone, and restart fully resets its mission state, radio history and recovered archive entries.
 
 ## Tested
 
@@ -220,17 +247,25 @@ Each operation is merged by material at load time into a few batches while origi
 - All eight operations complete through the full success path: safe zone → active clock → objective console → extraction → victory → debrief.
 - Safe-zone hold: timer stays frozen; direct damage returns zero; leaving starts exactly one clock; re-entering does not reset or pause it.
 - Objective completion: timer keeps decreasing, extraction becomes active, and victory requires entering the pad.
-- Entering extraction before the objective does not win. Killing every hostile without extracting does not win.
-- Clock expiry fails the mission; player death fails the mission; restart clears timer, alarms, objective, enemy deaths and extraction state.
+- Entering extraction before the objective does not win. Killing every hostile without extracting does not win (`RESISTANCE BROKEN // COMPLETE THE PRIMARY OBJECTIVE`, mission still active).
+- Killing every hostile in the Citadel unlocks the uplink; the console rejects interaction before that and shows `UPLINK LOCKED // ELIMINATE COMMAND GUARD`. Killing everything and standing on the pad after the objective still requires the physical pad.
+- Clock expiry fails the mission; player death fails the mission; restart clears timer, alarms, objective, enemy deaths, extraction state, transcripts and archive entries.
+- Pointer lock: simulated rejection of `{ unadjustedMovement: true }` falls back to plain `requestPointerLock()` and captures the mouse; losing capture pauses; `RESUME` (a real user gesture) re-captures. When the window is unfocused Chrome rejects with `WrongDocumentError`, the HUD shows the retry prompt, and capture succeeds again after focus returns.
+- Interaction reach verified in the build: foundry gallery console rejects from the floor below (`vertical`), rejects when facing away (`facing`), and accepts from the deck; S09 archive terminal rejects through the west perimeter wall (`occluded`); biocell pickup rejects when facing away and consumes only when reachable.
 - Foundry, Port, Polar and Silo stairs were traversed under the real player controller; deck heights reached 4.2 m, 4.0 m, 2.8 m and 3.8 m.
+- Vertical navigation shows `ASCEND // CRANE CONTROL STAIR · 23 M` from the casting floor and `DESCEND // CRANE CONTROL STAIR · 13 M` after the upper objective is secured.
 - Upper sentinels tracked, attacked and damaged the player from their decks. A player under the Foundry deck was not visible to them, confirming floor-slab line-of-sight blocking.
 - Citadel: three waves (6 / 5 / 4), command-guard objective switch, uplink interaction, continued countdown and final causeway extraction.
+- Marksman charge telegraph shows `MARKSMAN LOCK`, plays the cue and renders the in-world charge halo; engaging a commander shows `COMMANDER ACTIVE`, killing it shows `COMMANDER DOWN`.
+- Layouts checked at 1024×768, 1280×720, 1366×768 and 1024×600: the mission index keeps all eight operations and its footer visible, the dossier stays visible at 1024 width, and pause/settings fit or scroll their own bodies without hiding controls.
+- Keyboard focus: pause focuses `RESUME`, Tab/Shift+Tab stay inside pause, end screen and settings dialogs; archive tabs are keyboard operable.
+- Reduced motion is applied through `user-reduced-motion`; large subtitles increase the radio strip to 16–21 px with a larger line height, and high-contrast/colour-vision classes switch the HUD surfaces and semantic hues.
 - Hitscan raycasts, ammo, damage and upper-floor hit meshes were verified in the running build.
 - Mobile fallback still shows the desktop-required panel and does not initialize the game.
 
 ## Not yet covered
 
 - No full human-controlled playthrough of all eight maps from start to extraction; flow tests used the game's deterministic simulation/debug API plus browser rendering.
-- No fresh long-duration FPS benchmark on integrated graphics after the new decks, labels and extra lights. The additions reuse the existing material/geometry kit and one extra navigation grid per level; verify HIGH/BALANCED on the target machine before claiming a frame-rate target.
+- No fresh long-duration FPS benchmark on integrated graphics after the extra HUD layers and threat effects. Verify HIGH/BALANCED on the target machine before claiming a frame-rate target.
 - Upper-floor enemy AI is floor-locked during a chase. It fights from its deck but does not switch layers via the stairs.
 - No Firefox/Safari or audio-device matrix testing. Desktop Chrome/Edge with WebGL 2 remains the target.

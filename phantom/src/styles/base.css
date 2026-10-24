@@ -519,6 +519,120 @@ kbd {
   transition-duration: 0.001ms !important;
 }
 
+/* ==========================================================================
+   Accessibility palettes
+   Semantic hues only. The blacksite surface palette (bg/panel/ink) and the
+   typography stay untouched so the visual identity is preserved.
+   ========================================================================== */
+
+html.cb-deuteranopia {
+  --red: #ff9a3d;
+  --red-dim: rgba(255, 154, 61, 0.16);
+  --green: #4fd3ff;
+  --amber: #ffe066;
+  --cyan: #8fd9ff;
+}
+
+html.cb-protanopia {
+  --red: #ffab4a;
+  --red-dim: rgba(255, 171, 74, 0.16);
+  --green: #58c8ff;
+  --amber: #fff07a;
+  --cyan: #9fe2ff;
+}
+
+html.cb-tritanopia {
+  --red: #ff6fae;
+  --red-dim: rgba(255, 111, 174, 0.16);
+  --green: #58ffb0;
+  --amber: #ffb15c;
+  --cyan: #8fe3ff;
+}
+
+html.hc-hud {
+  --muted: #b5c8d2;
+  --muted-dim: #93a6b1;
+  --ink-soft: #e6f1f6;
+  --line: rgba(196, 230, 242, 0.3);
+  --line-strong: rgba(206, 240, 252, 0.55);
+}
+
+/* High-contrast HUD: solid plates, brighter borders, no decorative overlays. */
+html.hc-hud .screen-fx__scan,
+html.hc-hud .screen-fx__grain {
+  opacity: 0.02;
+}
+
+html.hc-hud .hud__top .objective-block,
+html.hc-hud .hud__bottom .vitals,
+html.hc-hud .hud__bottom .weapon-panel {
+  background: rgba(2, 6, 9, 0.86);
+  box-shadow: 0 0 0 1px var(--line-strong);
+  padding: 10px 12px;
+  backdrop-filter: blur(2px);
+}
+
+html.hc-hud .mission-stats {
+  background: rgba(2, 6, 9, 0.9);
+  box-shadow: 0 0 0 1px var(--line-strong);
+}
+
+html.hc-hud .mission-nav,
+html.hc-hud .radio,
+html.hc-hud .intel-card,
+html.hc-hud .tutorial,
+html.hc-hud .event-banner,
+html.hc-hud .toast,
+html.hc-hud .intel-prompt,
+html.hc-hud .pickup-prompt,
+html.hc-hud .reload-prompt {
+  background: #03080b;
+  border-color: var(--line-strong);
+}
+
+html.hc-hud .radio__text,
+html.hc-hud .intel-card p,
+html.hc-hud .objective-block__hint {
+  color: #f2fbff;
+}
+
+html.hc-hud .crosshair__line {
+  width: 3px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.9), 0 0 6px rgba(255, 255, 255, 0.4);
+}
+
+html.hc-hud .crosshair__dot {
+  width: 4px;
+  height: 4px;
+  background: #ffffff;
+}
+
+/* Subtitle presentation switches. The transcript remains available in pause. */
+html.subtitles-off .radio {
+  opacity: 0 !important;
+  visibility: hidden;
+  transform: translate(-50%, 8px);
+}
+
+html.subtitles-large .radio {
+  width: min(880px, 84vw);
+  padding: 14px 18px 15px;
+}
+
+html.subtitles-large .radio__text {
+  font-size: clamp(16px, 1.25vw, 21px);
+  line-height: 1.6;
+}
+
+html.subtitles-large .radio__speaker {
+  font-size: clamp(14px, 0.95vw, 16px);
+}
+
+html.subtitles-large .radio__role {
+  font-size: clamp(12px, 0.8vw, 14px);
+}
+
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

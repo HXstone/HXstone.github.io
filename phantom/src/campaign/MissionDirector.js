@@ -7,6 +7,8 @@
  * still above zero. Everything else (HUD, pause screen, stats) reads from here.
  */
 
+import { canReach } from '../utils/interact.js';
+
 export const MISSION_STATE = Object.freeze({
   SAFE_ZONE: 'SAFE_ZONE',
   MISSION_ACTIVE: 'MISSION_ACTIVE',
@@ -18,6 +20,8 @@ export const MISSION_STATE = Object.freeze({
 
 const DEFAULT_TIME_LIMIT = 12 * 60;
 const OBJECTIVE_RADIUS = 2.9;
+const OBJECTIVE_VERTICAL = 1.35;
+const OBJECTIVE_FACING = 0.15;
 
 const pointInZone = (zone, position, inset = 0) => {
   if (!zone || !position) return false;
@@ -72,6 +76,59 @@ export class MissionDirector {
     return Boolean(this.layout?.objective?.requiresClear);
   }
 
+  /** Reason shown while the primary objective is still latched. */
+  get lockedLabel() {
+    const objective = this.layout?.objective || {};
+    const label = objective.lockedLabel || 'OBJECTIVE LOCKED';
+    const reason = objective.lockReason || 'ELIMINATE COMMAND GUARD';
+    return `${label} // ${reason}`;
+  }
+
+  get objectiveLocked() {
+    return this.requiresClear && !this.objectiveReady && !this.ended;
+  }
+
+  get objectiveStatus() {
+    switch (this.state) {
+      case MISSION_STATE.SAFE_ZONE:
+        return 'STANDBY';
+      case MISSION_STATE.MISSION_ACTIVE:
+        if (this.objectiveLocked) return 'LOCKED';
+        return this.objectiveComplete ? 'SECURED' : this.requiresClear ? 'UNLOCKED' : 'PENDING';
+      case MISSION_STATE.OBJECTIVE_COMPLETED:
+      case MISSION_STATE.EXTRACTION_ACTIVE:
+        return 'SECURED';
+      case MISSION_STATE.MISSION_SUCCESS:
+        return 'COMPLETE';
+      default:
+        return 'FAILED';
+    }
+  }
+
+  get objectiveHint() {
+    switch (this.state) {
+      case MISSION_STATE.SAFE_ZONE:
+        return 'CLOCK STARTS WHEN YOU LEAVE THE SAFE ZONE // KILLS NEVER END THE MISSION';
+      case MISSION_STATE.MISSION_ACTIVE:
+        if (this.objectiveLocked) {
+          return 'COMMAND GUARD MUST FALL BEFORE THE UPLINK WILL ACCEPT INPUT';
+        }
+        if (this.requiresClear && this.objectiveReady && !this.objectiveComplete) {
+          return 'UPLINK UNLOCKED // OVERLOAD THE CONSOLE';
+        }
+        return 'KILLS DO NOT END THE MISSION // SECURE THE PRIMARY OBJECTIVE';
+      case MISSION_STATE.OBJECTIVE_COMPLETED:
+      case MISSION_STATE.EXTRACTION_ACTIVE:
+        return `ENTER THE EXFIL PAD BEFORE 00:00 // ${this.extraction?.label || 'EXTRACTION'}`;
+      default:
+        return '';
+    }
+  }
+
+  get extractionLabel() {
+    return this.extraction?.label || 'EXTRACTION';
+  }
+
   get isPlayingPhase() {
     return (
       this.state === MISSION_STATE.MISSION_ACTIVE ||
@@ -123,8 +180,16 @@ export class MissionDirector {
     });
     this.ui.setTimer(this.timeLimit, { frozen: true, label: 'EXFIL WINDOW' });
     this.ui.setObjective(this.layout?.objective?.hudTitle || this.level.objective);
+    this.ui.setObjectiveState({
+      status: this.objectiveStatus,
+      progress: 0,
+      locked: this.requiresClear,
+      lockReason: this.requiresClear ? this.lockedLabel : '',
+      hint: this.objectiveHint,
+    });
     this.ui.updateNavigation({ active: false });
     this.ui.setIntelPrompt(false);
+    this.ui.hideEventBanner();
   }
 
   begin() {
@@ -139,6 +204,13 @@ export class MissionDirector {
       frozen: true,
     });
     this.ui.setTimer(this.timeLimit, { frozen: true, label: 'EXFIL WINDOW' });
+    this.ui.setObjectiveState({
+      status: this.objectiveStatus,
+      progress: 0,
+      locked: this.requiresClear,
+      lockReason: this.requiresClear ? this.lockedLabel : '',
+      hint: this.objectiveHint,
+    });
     this.ui.updateNavigation({ active: false });
     this.ui.showToast('SAFE ZONE // CROSS THE THRESHOLD TO START THE CLOCK', 3200);
   }
@@ -192,6 +264,15 @@ export class MissionDirector {
       frozen: false,
     });
     this.ui.setTimer(this.remaining, { frozen: false, label: 'TIME TO EXFIL' });
+    this.ui.setObjectiveState({
+      status: this.objectiveStatus,
+      progress: 0,
+      locked: this.objectiveLocked,
+      lockReason: this.objectiveLocked ? this.lockedLabel : '',
+      hint: this.objectiveHint,
+    });
+    this.ui.hideTutorial({ remember: true });
+    this.ui.updateHostiles(this._hostileSummary());
     this.ui.showToast('MISSION ACTIVE // EXFIL CLOCK RUNNING', 2200);
     this.audio?.heartbeat?.();
     this.campaign?.onMissionStart?.();
@@ -209,6 +290,67 @@ export class MissionDirector {
     if (this.remaining <= 60) this.ui.markTimerCritical(true);
   }
 
+  _hostileSummary() {
+    return {
+      remaining: this.enemies?.totalRemaining ?? 0,
+      total: this.enemies?.totalEnemies ?? 0,
+      killed: this.enemies?.killed ?? 0,
+    };
+  }
+
+  _playerFloor() {
+    const feet = this.player?.position?.y ?? 0;
+    return feet > 1.2 ? 2 : 1;
+  }
+
+  /**
+   * Vertical route hint. When the target is on another deck, find the authored
+   * stair that connects the player's level to the target level and report the
+   * direction, name and distance to its landing.
+   */
+  _resolveVertical(target, targetY, targetFloor) {
+    const feet = this.player?.position?.y ?? 0;
+    const delta = targetY - feet;
+    const playerFloor = this._playerFloor();
+    if (Math.abs(delta) <= 0.85) {
+      return {
+        active: false,
+        state: 'level',
+        floor: targetFloor,
+        playerFloor,
+        delta,
+      };
+    }
+    const up = delta > 0;
+    const anchorLevel = up ? targetY : feet;
+    let best = null;
+    for (const stair of this.world.stairways || []) {
+      if (Math.abs(stair.height - anchorLevel) > 0.85) continue;
+      const anchor = up ? stair.bottom : stair.top;
+      const dx = anchor.x - this.player.position.x;
+      const dz = anchor.z - this.player.position.z;
+      const distance = Math.hypot(dx, dz);
+      if (!best || distance < best.distance) {
+        best = {
+          stair,
+          distance,
+          bearing: Math.atan2(dx, -dz) + this.player.yaw,
+        };
+      }
+    }
+    return {
+      active: true,
+      state: up ? 'up' : 'down',
+      floor: targetFloor,
+      playerFloor,
+      delta,
+      stairName: best?.stair.name || null,
+      stairDirection: best?.stair.direction || null,
+      stairDistance: best?.distance ?? null,
+      stairBearing: best?.bearing ?? null,
+    };
+  }
+
   _updateNavigation() {
     const target = this.extractionActive ? this.extraction : this.layout?.objective;
     if (!target) {
@@ -218,33 +360,75 @@ export class MissionDirector {
     const dx = target.x - this.player.position.x;
     const dz = target.z - this.player.position.z;
     const distance = Math.hypot(dx, dz);
+    const targetY = Number(target.y) || 0;
+    const floor = target.floor ?? (targetY > 1 ? 2 : 1);
     // Compass 0deg is north (-Z). Screen arrow rotates clockwise.
     const targetBearing = Math.atan2(dx, -dz);
+    const locked = this.objectiveLocked && !this.extractionActive;
+    const label = this.extractionActive
+      ? `EXFIL // ${this.extractionLabel}`
+      : locked
+        ? this.lockedLabel
+        : `OBJECTIVE // ${this.layout.objective.zoneLabel || this.layout.objective.label}`;
     this.ui.updateNavigation({
       active: this.started && !this.ended,
-      label: this.extractionActive
-        ? `EXFIL // ${this.extraction.label}`
-        : `OBJECTIVE // ${this.layout.objective.zoneLabel || this.layout.objective.label}`,
+      label,
       distance,
       bearing: targetBearing + this.player.yaw,
       extraction: this.extractionActive,
-      floor: target.floor ?? (target.y > 1 ? 2 : 1),
+      locked,
+      floor,
+      targetY,
+      vertical: this._resolveVertical(target, targetY, floor),
+    });
+  }
+
+  _objectiveReach() {
+    const objective = this.objective;
+    if (!objective) return { ok: false, reason: 'missing' };
+    return canReach({
+      world: this.world,
+      player: this.player,
+      target: { x: objective.position.x, y: objective.y, z: objective.position.z },
+      radius: OBJECTIVE_RADIUS,
+      maxVertical: OBJECTIVE_VERTICAL,
+      minFacing: OBJECTIVE_FACING,
+      targetHeight: 1.2,
+      clearance: 0.9,
     });
   }
 
   getPrompt(position = this.player.position) {
+    this.lastInteractDebug = null;
     if (this.state !== MISSION_STATE.MISSION_ACTIVE) return null;
     const objective = this.objective;
     if (!objective || this.objectiveComplete) return null;
     if (this.requiresClear && !this.objectiveReady) return null;
-    const dx = position.x - objective.position.x;
-    const dz = position.z - objective.position.z;
-    const dy = Math.abs(position.y - (objective.position.y || 0));
-    if (dx * dx + dz * dz > OBJECTIVE_RADIUS * OBJECTIVE_RADIUS || dy > 2.4) return null;
+    const reach = this._objectiveReach(position);
+    this.lastInteractDebug = reach;
+    if (!reach.ok) return null;
     return {
       kind: 'objective',
       label: objective.promptLabel || 'CROWN ARCHIVE',
       action: objective.action || 'ACCESS',
+    };
+  }
+
+  /**
+   * Display-only prompt for the latched Citadel console. It explains why the
+   * console cannot be used yet without allowing the interaction.
+   */
+  getLockedPrompt() {
+    if (this.state !== MISSION_STATE.MISSION_ACTIVE) return null;
+    if (!this.requiresClear || this.objectiveReady || this.objectiveComplete) return null;
+    const reach = this._objectiveReach();
+    this.lastInteractDebug = reach;
+    if (!reach.ok) return null;
+    return {
+      kind: 'objective-locked',
+      label: this.lockedLabel,
+      action: 'LOCKED',
+      locked: true,
     };
   }
 
@@ -257,8 +441,24 @@ export class MissionDirector {
     objective.complete = true;
     this.world.activateObjective();
     this.campaign?.onObjectiveComplete?.();
+    this.ui.setObjectiveState({
+      status: this.objectiveStatus,
+      progress: 1,
+      locked: false,
+      lockReason: '',
+      hint: this.objectiveHint,
+    });
+    this.ui.showEventBanner({
+      id: 'objective-complete',
+      kicker: 'PRIMARY OBJECTIVE COMPLETE',
+      title: 'EXFIL AUTHORIZED',
+      sub: `CLOCK IS STILL RUNNING // REACH ${this.extractionLabel}`,
+      accent: 'cyan',
+      hold: 4600,
+    });
     this.ui.showToast('PRIMARY OBJECTIVE COMPLETE // EXTRACTION AUTHORIZED', 2800);
     this.audio?.pickup?.();
+    this.audio?.objectiveComplete?.();
 
     // The objective is complete, but the mission is not. The same clock
     // continues running while the extraction pad opens.
@@ -279,10 +479,26 @@ export class MissionDirector {
       frozen: false,
     });
     this.ui.setObjective(`EXTRACT // ${this.extraction?.label || 'EXTRACTION'}`);
+    this.ui.setObjectiveState({
+      status: this.objectiveStatus,
+      progress: 1,
+      locked: false,
+      lockReason: '',
+      hint: this.objectiveHint,
+    });
+    this.ui.showEventBanner({
+      id: 'extraction-active',
+      kicker: 'EXTRACTION ACTIVE',
+      title: 'PROCEED TO EXFIL',
+      sub: `${this.extractionLabel} // ${Math.ceil(this.remaining / 60)} MIN REMAINING`,
+      accent: 'amber',
+      hold: 4200,
+    });
     this.ui.showToast(
       `EXFIL ACTIVE // ${Math.ceil(this.remaining / 60)} MIN REMAINING // MOVE NOW`,
       3600,
     );
+    this.audio?.extractionActive?.();
     this.campaign?.onExtractionActive?.();
     this._updateNavigation();
   }
@@ -293,7 +509,23 @@ export class MissionDirector {
     this.world.setObjectiveState('available');
     const readyTitle = this.layout?.objective?.readyTitle || 'OVERLOAD THE UPLINK';
     this.ui.setObjective(readyTitle);
+    this.ui.setObjectiveState({
+      status: this.objectiveStatus,
+      progress: 0,
+      locked: false,
+      lockReason: '',
+      hint: this.objectiveHint,
+    });
+    this.ui.showEventBanner({
+      id: 'uplink-ready',
+      kicker: 'COMMAND GUARD BROKEN',
+      title: 'UPLINK EXPOSED',
+      sub: 'OVERLOAD THE UPLINK CONSOLE',
+      accent: 'cyan',
+      hold: 4600,
+    });
     this.ui.showToast('COMMAND GUARD BROKEN // UPLINK EXPOSED', 2800);
+    this.audio?.objectiveComplete?.();
     this.campaign?.onObjectiveReady?.();
     return true;
   }
@@ -310,7 +542,9 @@ export class MissionDirector {
     this.player.invulnerable = true;
     this.enemies?.setCombatEnabled(false);
     this.ui.markTimerCritical(false);
+    this.ui.setObjectiveState({ status: 'FAILED', hint: '' });
     this.ui.updateNavigation({ active: false });
+    this.ui.hideEventBanner();
     this.game.failMission(reason);
   }
 
@@ -320,7 +554,9 @@ export class MissionDirector {
     this.state = MISSION_STATE.MISSION_FAILED;
     this.player.invulnerable = true;
     this.enemies?.setCombatEnabled(false);
+    this.ui.setObjectiveState({ status: 'FAILED', hint: '' });
     this.ui.updateNavigation({ active: false });
+    this.ui.hideEventBanner();
     this.failureReason = reason;
   }
 
@@ -336,8 +572,16 @@ export class MissionDirector {
       remaining: this.remaining,
       frozen: true,
     });
+    this.ui.setObjectiveState({
+      status: this.objectiveStatus,
+      progress: 1,
+      locked: false,
+      lockReason: '',
+      hint: '',
+    });
     this.ui.setTimer(this.remaining, { frozen: true, label: 'TIME TO EXFIL' });
     this.ui.updateNavigation({ active: false });
+    this.ui.hideEventBanner();
     this.campaign?.onExtractionReached?.();
     this.game.completeMissionByExtraction();
   }
@@ -363,6 +607,10 @@ export class MissionDirector {
       timeLimit: this.timeLimit,
       objectiveComplete: this.objectiveComplete,
       objectiveReady: this.objectiveReady,
+      objectiveLocked: this.objectiveLocked,
+      objectiveStatus: this.objectiveStatus,
+      objectiveHint: this.objectiveHint,
+      lockedLabel: this.lockedLabel,
       extractionActive: this.extractionActive,
       safeZone: this.safeZone ? { ...this.safeZone } : null,
       objective: this.layout?.objective
@@ -375,6 +623,22 @@ export class MissionDirector {
           }
         : null,
       extraction: this.extraction ? { ...this.extraction } : null,
+      navigation: (() => {
+        const target = this.extractionActive ? this.extraction : this.layout?.objective;
+        if (!target) return null;
+        const targetY = Number(target.y) || 0;
+        const floor = target.floor ?? (targetY > 1 ? 2 : 1);
+        return {
+          label: this.extractionActive
+            ? `EXFIL // ${this.extractionLabel}`
+            : this.objectiveLocked
+              ? this.lockedLabel
+              : `OBJECTIVE // ${this.layout.objective.zoneLabel || ''}`,
+          targetY,
+          floor,
+          vertical: this._resolveVertical(target, targetY, floor),
+        };
+      })(),
     };
   }
 }

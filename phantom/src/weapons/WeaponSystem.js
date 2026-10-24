@@ -167,7 +167,7 @@ export class WeaponSystem {
     this.switchProgress = 1 - this.switchTimer / 0.5;
     this.bloom = damp(this.bloom, 0, 5.5, dt);
 
-    this.aiming = this.input.mouse.right && !this.player.sprinting;
+    this.aiming = Boolean(this.player.aiming);
     this.adsProgress = damp(this.adsProgress, this.aiming ? 1 : 0, 12, dt);
 
     this._handleSwitch();
@@ -208,9 +208,9 @@ export class WeaponSystem {
     const wheel = this.input.consumeWheel();
     let target = null;
 
-    if (this.input.wasPressed('Digit1')) target = 'rifle';
-    else if (this.input.wasPressed('Digit2')) target = 'pistol';
-    else if (this.input.wasPressed('KeyQ')) target = this.currentId === 'rifle' ? 'pistol' : 'rifle';
+    if (this.input.actionPressed('weapon1')) target = 'rifle';
+    else if (this.input.actionPressed('weapon2')) target = 'pistol';
+    else if (this.input.actionPressed('swap')) target = this.currentId === 'rifle' ? 'pistol' : 'rifle';
     else if (wheel !== 0) target = this.currentId === 'rifle' ? 'pistol' : 'rifle';
 
     if (target && target !== this.currentId && this.switchTimer <= 0) {
@@ -251,12 +251,12 @@ export class WeaponSystem {
       return;
     }
 
-    if (this.input.wasPressed('KeyR')) {
+    if (this.input.actionPressed('reload')) {
       this.startReload();
     }
 
     if (this.magazines[this.currentId] === 0 && this.reserves[this.currentId] > 0 && this.input.mouse.leftPressed) {
-      this.audio._click(0.025, 240, 0.03);
+      this.audio._click(0.025, 240, 0.03, 'sfx');
     }
   }
 

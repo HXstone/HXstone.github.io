@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { randomRange } from '../utils/math.js';
+import { canReach } from '../utils/interact.js';
 import { getLevel } from '../levels/catalog.js';
 import { buildLevelLayout } from '../levels/layouts.js';
 import { getNarrativeTerminals } from '../campaign/narrative.js';
@@ -2655,14 +2656,28 @@ export class World {
     }
   }
 
-  tryPickupMedkit(playerPosition) {
+  tryPickupMedkit(playerPosition, player = null) {
+    const actor = player || null;
     for (const medkit of this.medkits) {
       if (!medkit.active) continue;
+      if (actor) {
+        const reach = canReach({
+          world: this,
+          player: actor,
+          target: medkit.position,
+          radius: 1.35,
+          maxVertical: 1.4,
+          minFacing: 0.1,
+          targetHeight: 0.35,
+          clearance: 0,
+        });
+        if (reach.ok) return medkit;
+        continue;
+      }
+      // Legacy position-only path (used by debug tooling): horizontal range.
       const dx = medkit.position.x - playerPosition.x;
       const dz = medkit.position.z - playerPosition.z;
-      if (dx * dx + dz * dz < 1.65) {
-        return medkit;
-      }
+      if (dx * dx + dz * dz < 1.65) return medkit;
     }
     return null;
   }

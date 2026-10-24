@@ -2225,6 +2225,8 @@ function buildCitadel(world) {
       requiresClear: true,
       hudTitle: 'BREAK THE COMMAND GUARD',
       readyTitle: 'OVERLOAD THE UPLINK',
+      lockedLabel: 'UPLINK LOCKED',
+      lockReason: 'ELIMINATE COMMAND GUARD',
       promptLabel: 'CROWN UPLINK',
       action: 'OVERLOAD',
       zoneLabel: 'UPLINK CORE',

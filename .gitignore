@@ -1,6 +1,9 @@
 # Local sandbox recovery data (not part of the site)
 .dsh-acl-recovery/
 
+# Local browser / layout test harness output
+phantom/.dsh-test/
+
 # Editor / OS noise
 .DS_Store
 Thumbs.db

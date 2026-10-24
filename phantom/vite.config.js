@@ -7,6 +7,11 @@ export default defineConfig({
   server: {
     port: 5178,
     strictPort: true,
+    watch: {
+      // Editor / agent temp files can be locked on Windows while the watcher
+      // opens them. They are never build inputs.
+      ignored: ['**/*.tmpdir/**', '**/*.tmp', '**/.dsh-test/**'],
+    },
   },
   build: {
     target: 'es2020',
