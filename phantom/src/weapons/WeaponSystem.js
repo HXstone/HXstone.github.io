@@ -80,6 +80,9 @@ export class WeaponSystem {
     this.reloadTimer = 0;
     this.reloading = false;
     this.magInserted = false;
+    this.autoReloadPending = false;
+    this.autoReloadTimer = 0;
+    this.autoReloadDelay = 0.22;
     this.switchTimer = 0;
     this.switchProgress = 0;
     this.aiming = false;
@@ -136,6 +139,9 @@ export class WeaponSystem {
     this.reloadTimer = 0;
     this.reloading = false;
     this.magInserted = false;
+    this.autoReloadPending = false;
+    this.autoReloadTimer = 0;
+    this.autoReloadDelay = 0.22;
     this.switchTimer = 0;
     this.switchProgress = 0;
     this.aiming = false;
@@ -172,6 +178,7 @@ export class WeaponSystem {
 
     this._handleSwitch();
     this._handleReload(dt);
+    this._handleAutoReload(dt);
 
     if (!this.reloading && this.switchTimer <= 0) {
       this._handleFire();
@@ -227,6 +234,33 @@ export class WeaponSystem {
     }
   }
 
+  /**
+   * Automatic reload when a magazine runs dry and reserve ammunition exists.
+   * A short delay keeps the final shot readable and gives the player a beat to
+   * break contact; a manual R press during that window wins.
+   */
+  _handleAutoReload(dt) {
+    if (this.reloading) {
+      this.autoReloadPending = false;
+      this.autoReloadTimer = 0;
+      return;
+    }
+    if (this.currentAmmo > 0 || this.currentReserve <= 0) {
+      this.autoReloadPending = false;
+      this.autoReloadTimer = 0;
+      return;
+    }
+    if (!this.autoReloadPending) {
+      this.autoReloadPending = true;
+      this.autoReloadTimer = this.autoReloadDelay;
+      return;
+    }
+    this.autoReloadTimer -= dt;
+    if (this.autoReloadTimer <= 0 && this.switchTimer <= 0) {
+      this.startReload({ automatic: true });
+    }
+  }
+
   _handleReload(dt) {
     if (this.reloading) {
       this.reloadTimer -= dt;
@@ -260,14 +294,16 @@ export class WeaponSystem {
     }
   }
 
-  startReload() {
+  startReload({ automatic = false } = {}) {
     const weapon = this.weapon;
     if (this.reloading || this.currentAmmo >= weapon.ammo || this.currentReserve <= 0) return false;
     this.reloading = true;
     this.magInserted = false;
     this.reloadTimer = weapon.reloadTime;
+    this.autoReloadPending = false;
+    this.autoReloadTimer = 0;
     this.audio.reloadStart();
-    if (this.callbacks.onReloadStart) this.callbacks.onReloadStart(weapon.reloadTime);
+    if (this.callbacks.onReloadStart) this.callbacks.onReloadStart(weapon.reloadTime, { automatic });
     return true;
   }
 

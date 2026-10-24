@@ -10,7 +10,14 @@ export default defineConfig({
     watch: {
       // Editor / agent temp files can be locked on Windows while the watcher
       // opens them. They are never build inputs.
-      ignored: ['**/*.tmpdir/**', '**/*.tmp', '**/.dsh-test/**'],
+      ignored: [
+        '**/*.tmpdir/**',
+        '**/*.tmp',
+        '**/*.TMP',
+        '**/*~RF*',
+        '**/*.swp',
+        '**/.dsh-test/**',
+      ],
     },
   },
   build: {

@@ -61,6 +61,7 @@ export class Game {
     this._lastVitalsKey = '';
     this._lastMarksmanWarning = -10000;
     this._lastCommanderPing = -10000;
+    this.extractionGuideUnlocked = false;
 
     this._center = new THREE.Vector2(0, 0);
     this._targetRaycaster = new THREE.Raycaster();
@@ -132,6 +133,7 @@ export class Game {
       this.settings.get('quality'),
       this.levelId,
     );
+    this.world.camera = this.camera;
     this.effects = new Effects(this.scene, this.camera, this.settings.get('quality'));
   }
 
@@ -178,10 +180,20 @@ export class Game {
         onShot: () => {},
         onHit: (info) => this.ui.showHitmarker(info),
         onKill: () => this.ui.showHitmarker({ killed: true }),
-        onReloadStart: () => this.ui.showToast('MAGAZINE RELEASE // RELOADING', 1300),
+        onReloadStart: (duration, info = {}) => {
+          this.ui.showToast(
+            info.automatic ? 'MAGAZINE EMPTY // AUTO-RELOAD' : 'MAGAZINE RELEASE // RELOADING',
+            1300,
+          );
+        },
         onReloadProgress: (progress) => this.ui.setReloadState(this.weapons.reloading, progress),
         onReloadEnd: () => this.ui.setReloadState(false),
-        onEmpty: () => this.ui.showToast('MAGAZINE EMPTY // PRESS R TO RELOAD', 1600),
+        onEmpty: () => this.ui.showToast(
+          this.weapons.currentReserve > 0
+            ? 'MAGAZINE EMPTY // AUTO-RELOAD'
+            : 'MAGAZINE EMPTY // NO RESERVE',
+          1600,
+        ),
         onWeaponSwitch: (weapon) => this.ui.showToast(`${weapon.name} // ${weapon.mode}`, 1200),
       },
     });
@@ -363,6 +375,7 @@ export class Game {
       this.settings.get('quality'),
       level.id,
     );
+    this.world.camera = this.camera;
     this.player.world = this.world;
     this.weapons.world = this.world;
     this.enemies.dispose();
@@ -524,6 +537,10 @@ export class Game {
     this.enemies.reset();
     this.effects.reset();
     this.world.resetPickups();
+    // Extraction guidance is earned by a full clear and resets with the mission.
+    this.extractionGuideUnlocked = false;
+    this.world.setExtractionGuideVisible(false);
+    this.ui.updateExfilGuide({ visible: false });
     this.ui.clearTransient();
     this.ui.updateHostiles({
       remaining: this.enemies.totalRemaining,
@@ -773,6 +790,12 @@ export class Game {
           bannerVisible: read('event-banner')?.classList.contains('is-visible') || false,
           threatTitle: read('threat-title')?.textContent || '',
           threatVisible: read('threat-alert')?.classList.contains('is-visible') || false,
+          exfilGuideVisible: read('exfil-guide')?.classList.contains('is-visible') || false,
+          exfilGuideState: read('exfil-guide-state')?.textContent || '',
+          exfilGuideLabel: read('exfil-guide-label')?.textContent || '',
+          exfilGuideDistance: read('exfil-guide-distance')?.textContent || '',
+          guideWorldVisible: Boolean(game.world.extractionGuideVisible),
+          guideMarkerVisible: Boolean(game.world.extractionZone?.marker.visible),
           tutorialVisible: read('tutorial')?.classList.contains('is-visible') || false,
           lockPromptVisible: read('lock-prompt')?.classList.contains('is-visible') || false,
           pauseHidden: read('pause')?.hidden ?? true,
@@ -1250,6 +1273,12 @@ export class Game {
 
   _handleAllEnemiesDown() {
     if (this.state !== 'playing') return;
+    // A full clear reveals the exfil guidance layer and the HUD vector. This is
+    // navigation only: the objective and the physical pad still decide victory.
+    if (!this.extractionGuideUnlocked) {
+      this.extractionGuideUnlocked = true;
+      this.world.setExtractionGuideVisible(true);
+    }
     const objectiveUnlocked = this.mission?.onAllEnemiesDown();
     this.campaign?.onAllEnemiesDown?.(objectiveUnlocked);
     if (objectiveUnlocked) {
@@ -1260,8 +1289,8 @@ export class Game {
     // remain the only route to success; clearing the map simply removes pressure.
     this.ui.showToast(
       this.mission?.objectiveComplete
-        ? 'ALL HOSTILES DOWN // CONTINUE TO EXTRACTION'
-        : 'RESISTANCE BROKEN // COMPLETE THE PRIMARY OBJECTIVE',
+        ? 'ALL HOSTILES DOWN // EXFIL GUIDANCE ONLINE'
+        : 'SECTOR CLEAR // EXFIL GUIDANCE ONLINE // OBJECTIVE STILL PENDING',
       2600,
     );
     this.audio.pickup();

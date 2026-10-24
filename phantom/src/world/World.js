@@ -6,7 +6,7 @@ import { canReach } from '../utils/interact.js';
 import { getLevel } from '../levels/catalog.js';
 import { buildLevelLayout } from '../levels/layouts.js';
 import { getNarrativeTerminals } from '../campaign/narrative.js';
-import { createGlowTexture, createSignTexture } from './TextureFactory.js';
+import { createExtractionMarkerTexture, createGlowTexture, createSignTexture } from './TextureFactory.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -50,6 +50,9 @@ export class World {
     this.missionLayout = null;
     this.objectiveConsole = null;
     this.extractionZone = null;
+    // The bright exfil guidance layer only reveals itself once the operation
+    // has been fully cleared. The physical pad and its permanent signage remain.
+    this.extractionGuideVisible = false;
     this.time = 0;
     this._dust = null;
     this._dustData = null;
@@ -1486,11 +1489,108 @@ export class World {
       side: THREE.DoubleSide,
       toneMapped: false,
     });
-    const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.62, 5.5, 16, 1, true), beaconMaterial);
-    beacon.position.y = 2.75;
+    // A tall, slim shaft marks the pad from across the operation. The wider
+    // halo gives the beam a silhouette against dark walls and catwalks.
+    const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.26, 13.5, 12, 1, true), beaconMaterial);
+    beacon.position.y = 6.75;
     group.add(beacon);
 
+    const beaconHaloMaterial = new THREE.MeshBasicMaterial({
+      color: 0xff8a38,
+      transparent: true,
+      opacity: 0.006,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    const beaconHalo = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.34, 1.15, 9.4, 18, 1, true),
+      beaconHaloMaterial,
+    );
+    beaconHalo.position.y = 4.7;
+    group.add(beaconHalo);
+
+    // Camera-facing holographic waypoint. It is deliberately faint until the
+    // objective authorizes extraction, then becomes the strongest marker on
+    // the map. depthTest is off so it reads through cargo and railings.
+    const markerTexture = createExtractionMarkerTexture(
+      definition.label || 'EXTRACTION',
+      '#ffb15c',
+      this.materials.anisotropy,
+    );
+    const markerMaterial = new THREE.SpriteMaterial({
+      map: markerTexture,
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.14,
+      depthTest: true,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const marker = new THREE.Sprite(markerMaterial);
+    marker.position.set(definition.x, 4.45, definition.z);
+    marker.scale.set(4.8, 2.4, 1);
+    marker.renderOrder = 4;
+    this.root.add(marker);
+
+    // Rotating upper halo: three arc segments rather than a flat ring so the
+    // motion stays visible in peripheral vision.
+    const upperRingMaterial = new THREE.MeshBasicMaterial({
+      color: 0xffb15c,
+      transparent: true,
+      opacity: 0.06,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    const upperRingGroup = new THREE.Group();
+    upperRingGroup.position.y = 3.9;
+    group.add(upperRingGroup);
+    for (let i = 0; i < 3; i += 1) {
+      const arc = new THREE.Mesh(
+        new THREE.RingGeometry(1.32, 1.4, 24, 1, (i * Math.PI * 2) / 3, Math.PI * 0.34),
+        upperRingMaterial,
+      );
+      arc.rotation.x = -Math.PI / 2;
+      upperRingGroup.add(arc);
+    }
+
+    // Ground chevrons point inward from the four quadrants, so the pad reads as
+    // a landing zone from any approach instead of a decorative circle.
+    const chevronMaterial = new THREE.MeshBasicMaterial({
+      color: 0xffb15c,
+      transparent: true,
+      opacity: 0.08,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    const chevrons = [];
+    const chevronRadius = Math.max(2.1, Math.min(definition.w, definition.d) * 0.92);
+    for (let i = 0; i < 4; i += 1) {
+      const theta = (i * Math.PI) / 2 + Math.PI / 4;
+      const arrow = new THREE.Group();
+      arrow.position.set(Math.cos(theta) * chevronRadius, 0.06, Math.sin(theta) * chevronRadius);
+      arrow.rotation.y = Math.atan2(-Math.cos(theta), -Math.sin(theta));
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.72, 3), chevronMaterial);
+      cone.rotation.x = Math.PI / 2;
+      arrow.add(cone);
+      group.add(arrow);
+      chevrons.push(arrow);
+    }
+
+    // One warm point light at the landing area makes the physical pad feel like
+    // a lit destination. Skipped on the LOW preset to protect integrated GPUs.
+    const padLight = this.quality === 'low'
+      ? null
+      : this.addSceneLight(new THREE.PointLight(0xffab4a, 0, 18, 2));
+    if (padLight) padLight.position.set(definition.x, 2.4, definition.z);
+
     const pylons = [];
+    const pylonGlows = [];
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
         const pylon = new THREE.Group();
@@ -1515,6 +1615,7 @@ export class World {
           0.13,
         );
         this.dynamicGroups.push(glow);
+        pylonGlows.push(glow);
         pylons.push({ pylon, lamp, post });
         group.add(pylon);
       }
@@ -1524,10 +1625,10 @@ export class World {
       ['EXTRACTION', definition.label, 'REACH THE PAD BEFORE THE CLOCK ENDS'],
       {
         x: definition.x,
-        y: 2.65,
+        y: 3.05,
         z: definition.z + definition.d * 0.38 + 0.1,
-        w: 4.2,
-        h: 1.12,
+        w: 5.2,
+        h: 1.4,
         // The sign sits on the south edge and faces back into the extraction
         // approach. FrontSide prevents mirrored text when seen from behind.
         rotation: Math.PI,
@@ -1535,6 +1636,13 @@ export class World {
         align: 'center',
       },
     );
+
+    // Guidance is hidden until every hostile is down.
+    marker.visible = false;
+    beacon.visible = false;
+    beaconHalo.visible = false;
+    upperRingGroup.visible = false;
+    for (const arrow of chevrons) arrow.visible = false;
 
     this.extractionZone = {
       ...definition,
@@ -1546,21 +1654,72 @@ export class World {
       ringMaterial,
       beacon,
       beaconMaterial,
+      beaconHalo,
+      beaconHaloMaterial,
+      marker,
+      markerMaterial,
+      upperRingGroup,
+      upperRingMaterial,
+      chevronMaterial,
+      chevrons,
+      padLight,
       pylons,
+      pylonGlows,
       active: false,
     };
     this.ownedAssets.push(
       { material: padMaterial, texture: null },
       { material: ringMaterial, texture: null },
       { material: beaconMaterial, texture: null },
+      { material: beaconHaloMaterial, texture: null },
+      { material: markerMaterial, texture: markerTexture },
+      { material: upperRingMaterial, texture: null },
+      { material: chevronMaterial, texture: null },
     );
     this.animators.push((dt, elapsed) => {
       if (!this.extractionZone) return;
       const active = this.extractionZone.active;
+      const guide = this.extractionGuideVisible;
       const pulse = 0.72 + Math.sin(elapsed * (active ? 5.2 : 1.5)) * 0.24;
+      // Physical pad: always present, so a player can identify the landing.
       this.extractionZone.ringMaterial.opacity = active ? 0.55 + pulse * 0.25 : 0.3;
-      this.extractionZone.padMaterial.opacity = active ? 0.12 : 0.055;
-      this.extractionZone.beaconMaterial.opacity = active ? 0.035 + pulse * 0.03 : 0.01;
+      this.extractionZone.padMaterial.opacity = active ? 0.16 : 0.055;
+
+      // Guidance layer: only after every hostile is down.
+      this.extractionZone.beaconMaterial.opacity = guide ? (active ? 0.34 + pulse * 0.2 : 0.1 + pulse * 0.05) : 0;
+      this.extractionZone.beaconHaloMaterial.opacity = guide ? (active ? 0.075 + pulse * 0.05 : 0.035) : 0;
+      // Close to the pad the physical chevrons and ring take over; fade the
+      // floating sign so it never fills the view when the player arrives.
+      let proximity = 1;
+      if (guide && this.camera) {
+        const distance = this.camera.position.distanceTo(this.extractionZone.position);
+        proximity = Math.max(0, Math.min(1, (distance - 4.5) / 4.5));
+      }
+      this.extractionZone.markerMaterial.opacity = guide
+        ? (active ? 0.9 * (0.12 + proximity * 0.88) : 0.55 * (0.18 + proximity * 0.82))
+        : 0;
+      this.extractionZone.marker.position.y = 4.45 + Math.sin(elapsed * 1.5) * 0.14;
+      if (guide) {
+        const markerScale = 4.8 * (active ? 0.58 + proximity * 0.42 : 0.86);
+        this.extractionZone.marker.scale.set(markerScale, markerScale * 0.5, 1);
+      }
+      this.extractionZone.upperRingMaterial.opacity = guide ? (active ? 0.4 + pulse * 0.3 : 0.2) : 0;
+      this.extractionZone.upperRingGroup.rotation.y += dt * (active ? 1.15 : 0.16);
+      this.extractionZone.chevronMaterial.opacity = guide ? (active ? 0.42 + pulse * 0.28 : 0.24) : 0;
+      this.extractionZone.chevrons.forEach((arrow, index) => {
+        arrow.position.y = 0.06 + Math.sin(elapsed * 2.6 + index * 1.4) * (active ? 0.035 : 0.012);
+        const scale = active ? 1 + Math.sin(elapsed * 3 + index) * 0.08 : 1;
+        arrow.scale.setScalar(scale);
+      });
+      this.extractionZone.pylonGlows.forEach((glow, index) => {
+        const strength = active ? 0.2 + pulse * 0.16 : 0.06;
+        glow.material.opacity = strength;
+        const scale = 1.8 + (active ? pulse * 0.55 + Math.sin(elapsed * 4 + index) * 0.1 : 0);
+        glow.scale.set(scale, scale, 1);
+      });
+      if (this.extractionZone.padLight) {
+        this.extractionZone.padLight.intensity = guide ? (active ? 14 + pulse * 12 : 5 + pulse * 3) : 0;
+      }
       this.extractionZone.ring.rotation.z += dt * (active ? 0.65 : 0.12);
       for (const { pylon, lamp } of this.extractionZone.pylons) {
         pylon.scale.y = active ? 1 + Math.sin(elapsed * 4 + pylon.position.x) * 0.035 : 1;
@@ -1599,9 +1758,39 @@ export class World {
     this.extractionZone.ringMaterial.color.setHex(color);
     this.extractionZone.padMaterial.color.setHex(color);
     this.extractionZone.beaconMaterial.color.setHex(color);
+    this.extractionZone.beaconHaloMaterial.color.setHex(color);
+    this.extractionZone.upperRingMaterial.color.setHex(color);
+    this.extractionZone.chevronMaterial.color.setHex(color);
+    // While the pad is still closed the hologram behaves like a physical sign
+    // and is occluded by walls. Once extraction opens it becomes a through-wall
+    // waypoint so a player crossing the map can always find the pad.
+    this.extractionZone.markerMaterial.depthTest = !active;
+    this.extractionZone.markerMaterial.needsUpdate = true;
+    if (this.extractionZone.padLight) this.extractionZone.padLight.color.setHex(color);
     for (const { lamp } of this.extractionZone.pylons) {
       lamp.material = active ? this.materials.cyan : this.materials.amber;
     }
+  }
+
+  /**
+   * Reveals the bright exfil guidance layer: hologram, tall beam, rotating
+   * halo, ground chevrons and pad light. Called only once every hostile is
+   * down; the physical pad, ring and permanent EXTRACTION sign stay visible
+   * from the start as part of the level.
+   */
+  setExtractionGuideVisible(visible) {
+    this.extractionGuideVisible = Boolean(visible);
+    const zone = this.extractionZone;
+    if (!zone) return;
+    zone.marker.visible = this.extractionGuideVisible;
+    zone.beacon.visible = this.extractionGuideVisible;
+    zone.beaconHalo.visible = this.extractionGuideVisible;
+    zone.upperRingGroup.visible = this.extractionGuideVisible;
+    for (const arrow of zone.chevrons) arrow.visible = this.extractionGuideVisible;
+    if (zone.padLight && !this.extractionGuideVisible) zone.padLight.intensity = 0;
+    // Re-apply the state colour so the guide is amber while locked and cyan
+    // once extraction is authorised.
+    this.setExtractionActive(zone.active);
   }
 
   addDeck({

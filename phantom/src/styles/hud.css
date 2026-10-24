@@ -234,8 +234,35 @@
 }
 
 .mission-nav.is-extraction {
-  border-color: rgba(255, 177, 92, 0.4);
+  border-color: rgba(255, 177, 92, 0.72);
+  background: linear-gradient(90deg, rgba(22, 12, 4, 0.94), rgba(8, 6, 4, 0.68));
   color: var(--amber);
+  box-shadow:
+    0 0 0 1px rgba(255, 177, 92, 0.14),
+    0 0 26px rgba(255, 177, 92, 0.2);
+  animation: exfilNavPulse 1.7s ease-in-out infinite;
+}
+
+.mission-nav.is-extraction .mission-nav__row {
+  gap: 10px;
+}
+
+.mission-nav.is-extraction .mission-nav__label {
+  color: #ffddb2;
+  letter-spacing: 0.14em;
+}
+
+.mission-nav.is-extraction .mission-nav__floor {
+  color: var(--amber);
+  border-color: rgba(255, 177, 92, 0.55);
+  background: rgba(255, 177, 92, 0.08);
+}
+
+.mission-nav.is-extraction .mission-nav__distance {
+  color: var(--amber);
+  font-size: clamp(11px, 0.78vw, 14px);
+  font-weight: 500;
+  text-shadow: 0 0 12px rgba(255, 177, 92, 0.55);
 }
 
 .mission-nav__arrow {
@@ -251,7 +278,10 @@
 
 .mission-nav.is-extraction .mission-nav__arrow {
   border-bottom-color: var(--amber);
-  filter: drop-shadow(0 0 4px rgba(255, 177, 92, 0.7));
+  border-right-width: 5px;
+  border-bottom-width: 11px;
+  border-left-width: 5px;
+  filter: drop-shadow(0 0 7px rgba(255, 177, 92, 0.95));
 }
 
 .mission-nav__label {
@@ -324,6 +354,10 @@
 
 .hud.is-exfil .objective-block__kicker {
   color: var(--amber);
+}
+
+.hud.is-exfil .objective-block__hint {
+  color: #ffddb2;
 }
 
 .hud.is-exfil .objective-block__track span {
@@ -1116,6 +1150,19 @@
   50% { opacity: 1; }
 }
 
+@keyframes exfilNavPulse {
+  0%, 100% {
+    box-shadow:
+      0 0 0 1px rgba(255, 177, 92, 0.14),
+      0 0 20px rgba(255, 177, 92, 0.16);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px rgba(255, 177, 92, 0.32),
+      0 0 34px rgba(255, 177, 92, 0.36);
+  }
+}
+
 @keyframes hitmarkerFlash {
   0% { opacity: 0; transform: scale(1.5); }
   18% { opacity: 1; }
@@ -1545,6 +1592,141 @@
 }
 
 /* ==========================================================================
+   Post-clear exfil vector (HUD direction indicator)
+   ========================================================================== */
+
+.exfil-guide {
+  position: absolute;
+  left: var(--hud-pad);
+  top: clamp(222px, 30vh, 282px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(360px, 40vw);
+  padding: 9px 12px 10px 10px;
+  border: 1px solid rgba(255, 177, 92, 0.28);
+  border-left: 2px solid var(--amber);
+  background: linear-gradient(135deg, rgba(17, 10, 4, 0.92), rgba(4, 8, 11, 0.84));
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.42);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px);
+  transition: opacity 0.22s ease, transform 0.22s var(--ease), visibility 0.22s;
+  pointer-events: none;
+}
+
+.exfil-guide.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.exfil-guide.is-active {
+  border-color: rgba(255, 177, 92, 0.62);
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.42),
+    0 0 26px rgba(255, 177, 92, 0.16);
+  animation: exfilGuidePulse 1.7s ease-in-out infinite;
+}
+
+.exfil-guide__dial {
+  position: relative;
+  display: grid;
+  flex: 0 0 auto;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border: 1px solid rgba(255, 177, 92, 0.34);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 177, 92, 0.12), transparent 68%);
+}
+
+.exfil-guide__ring {
+  position: absolute;
+  inset: 5px;
+  border: 1px dashed rgba(255, 177, 92, 0.26);
+  border-radius: 50%;
+}
+
+.exfil-guide__arrow {
+  width: 0;
+  height: 0;
+  border-right: 5px solid transparent;
+  border-bottom: 12px solid var(--amber);
+  border-left: 5px solid transparent;
+  filter: drop-shadow(0 0 6px rgba(255, 177, 92, 0.8));
+  transform-origin: 50% 62%;
+  transition: transform 0.1s linear;
+}
+
+.exfil-guide__body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.exfil-guide__kicker {
+  color: var(--amber);
+  font-size: clamp(8.5px, 0.58vw, 10px);
+  letter-spacing: 0.2em;
+  white-space: nowrap;
+}
+
+.exfil-guide__label {
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: clamp(12.5px, 0.86vw, 14.5px);
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.exfil-guide__meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.exfil-guide__meta b {
+  color: var(--amber);
+  font-size: clamp(11px, 0.74vw, 13px);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+}
+
+.exfil-guide__meta i {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: clamp(8.5px, 0.58vw, 10px);
+  font-style: normal;
+  letter-spacing: 0.1em;
+  text-overflow: ellipsis;
+}
+
+.exfil-guide.is-active .exfil-guide__meta i {
+  color: #ffddb2;
+}
+
+@keyframes exfilGuidePulse {
+  0%, 100% {
+    box-shadow:
+      0 16px 40px rgba(0, 0, 0, 0.42),
+      0 0 18px rgba(255, 177, 92, 0.12);
+  }
+  50% {
+    box-shadow:
+      0 16px 40px rgba(0, 0, 0, 0.42),
+      0 0 32px rgba(255, 177, 92, 0.3);
+  }
+}
+
+/* ==========================================================================
    First-deployment briefing (non-blocking)
    ========================================================================== */
 
@@ -1813,5 +1995,25 @@ html.hc-hud .mission-nav__floor {
   .tutorial__grid p {
     font-size: 10px;
     line-height: 1.35;
+  }
+}
+
+@media (max-width: 1100px) {
+  .exfil-guide {
+    width: min(340px, 44vw);
+    top: clamp(214px, 30vh, 268px);
+  }
+}
+
+@media (max-height: 760px) {
+  .exfil-guide {
+    top: 205px;
+    width: min(330px, 44vw);
+  }
+}
+
+@media (max-height: 680px) {
+  .exfil-guide {
+    top: 186px;
   }
 }

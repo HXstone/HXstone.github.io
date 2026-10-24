@@ -327,6 +327,61 @@ export function createGlowTexture() {
   return texture;
 }
 
+/**
+ * Floating extraction waypoint. Transparent background, downward chevrons and
+ * the pad label, so it reads as a holographic guidance marker rather than a
+ * second wall sign. A sprite keeps it camera-facing from every approach.
+ */
+export function createExtractionMarkerTexture(label = 'EXTRACTION', accent = '#ffb15c', anisotropy = 4) {
+  const { canvas, ctx } = canvas2d(512, 256);
+  ctx.clearRect(0, 0, 512, 256);
+
+  // Three descending chevrons: follow the line down onto the physical pad.
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 7;
+  ctx.lineJoin = 'miter';
+  for (let i = 0; i < 3; i += 1) {
+    ctx.globalAlpha = 0.4 + i * 0.2;
+    const y = 34 + i * 20;
+    ctx.beginPath();
+    ctx.moveTo(198, y);
+    ctx.lineTo(256, y + 20);
+    ctx.lineTo(314, y);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  // Framing brackets.
+  ctx.strokeStyle = 'rgba(255,177,92,0.72)';
+  ctx.lineWidth = 3;
+  const corners = [
+    [20, 58, 1, 1],
+    [492, 58, -1, 1],
+    [20, 226, 1, -1],
+    [492, 226, -1, -1],
+  ];
+  for (const [x, y, sx, sy] of corners) {
+    ctx.beginPath();
+    ctx.moveTo(x + sx * 26, y);
+    ctx.lineTo(x, y);
+    ctx.lineTo(x, y + sy * 20);
+    ctx.stroke();
+  }
+
+  ctx.textAlign = 'center';
+  ctx.shadowColor = accent;
+  ctx.shadowBlur = 26;
+  ctx.fillStyle = '#fff4e2';
+  ctx.font = '700 76px "IBM Plex Mono", monospace';
+  ctx.fillText('EXFIL', 256, 158);
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = accent;
+  ctx.font = '500 21px "IBM Plex Mono", monospace';
+  ctx.fillText(String(label).toUpperCase(), 256, 197);
+
+  return finishTexture(canvas, { repeat: [1, 1], anisotropy });
+}
+
 export function createGratingTexture(anisotropy = 4) {
   const { canvas, ctx } = canvas2d(256, 256);
   ctx.fillStyle = '#252a2d';

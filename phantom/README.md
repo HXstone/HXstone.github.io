@@ -18,6 +18,10 @@ Built with **Three.js + Vite**, procedural geometry/materials and Web Audio. No 
 
 ![Active extraction pad](screenshots/extraction.jpg)
 
+![Automatic reload after the magazine runs dry](screenshots/auto-reload.jpg)
+
+![Post-clear exfil guidance while the objective is still pending](screenshots/exfil-guidance.jpg)
+
 ![Pause radio transcript](screenshots/pause-radio.jpg)
 
 ![Pause archive log](screenshots/pause-archive.jpg)
@@ -152,6 +156,7 @@ The other operations remain intentionally flatter but use their own spatial iden
 ## Combat and AI
 
 - **VK-7 SPECTER** full-auto pulse rifle (30 / 210) and **M9 WRAITH** semi-auto sidearm (12 / 96).
+- **Automatic reload:** firing the last round of a magazine starts a reload after a short 0.22 s beat when reserve ammunition remains, with the HUD showing `MAGAZINE EMPTY // AUTO-RELOAD` and the normal reload progress. Manual `R` still works and wins over the automatic timer; switching to a weapon with an empty magazine and reserve also auto-reloads. A completely dry weapon (0 reserve) does not loop or dry-fire beyond the existing click.
 - Hitscan raycasts with headshot multipliers, recoil, bloom, tracers, sparks, impact decals and shell casings.
 - Six sentinel roles share the patrol → alert → chase → attack FSM but use space differently:
   - **assault** closes distance and pushes lanes;
@@ -177,7 +182,8 @@ The existing visual language is preserved. Gameplay information is folded into i
 - A stair-aware waypoint below the compass: relative bearing, floor badge, distance, and when the target is upstairs or downstairs, `ASCEND`/`DESCEND // <STAIR NAME> · <DISTANCE>`. It currently finds the authored stair that connects the player's level to the target level and points at its landing.
 - **Mission event banner** for primary objective complete, extraction active, uplink exposed and commander down, with restrained audio stings that respect the weapon/interface/ambience buses.
 - **Threat warnings:** marksman charges produce a directional `MARKSMAN LOCK` warning, a soft in-world charge halo and a high-priority cue; command-grade sentinels announce `COMMANDER ACTIVE` once engaged.
-- Level-specific extraction labels and physical pads with pylons, rings and a restrained beacon.
+- **Post-clear exfil guidance:** after every hostile is down, the extraction site gains a tall beam, a camera-facing `EXFIL` hologram (with the level-specific pad name), a rotating upper halo, inward-pointing ground chevrons and a warm pad light. The same moment adds an **EXFIL VECTOR** panel to the HUD: a rotating bearing arrow, distance and status (`LOCKED // SECURE OBJECTIVE`, `LOCKED // OVERLOAD THE UPLINK`, or `ACTIVE // REACH THE PAD`). The hologram is occluded while the objective is still pending and becomes a through-wall waypoint only when extraction is authorised.
+- **Physical pad remains physical:** the pad, ring, pylons and permanent `EXTRACTION` sign are part of the level from the start; guidance reveal never opens extraction, and victory still requires standing on the pad with the objective secured.
 - Level-specific failure copy for clock expiry versus player death.
 
 ## Onboarding, pause logs and accessibility
@@ -247,7 +253,10 @@ Each operation is merged by material at load time into a few batches while origi
 - All eight operations complete through the full success path: safe zone → active clock → objective console → extraction → victory → debrief.
 - Safe-zone hold: timer stays frozen; direct damage returns zero; leaving starts exactly one clock; re-entering does not reset or pause it.
 - Objective completion: timer keeps decreasing, extraction becomes active, and victory requires entering the pad.
-- Entering extraction before the objective does not win. Killing every hostile without extracting does not win (`RESISTANCE BROKEN // COMPLETE THE PRIMARY OBJECTIVE`, mission still active).
+- Entering extraction before the objective does not win. Killing every hostile without extracting does not win (`SECTOR CLEAR // EXFIL GUIDANCE ONLINE // OBJECTIVE STILL PENDING`, mission still active).
+- Auto-reload: 30/210 rifle fired to 0/210 enters the pending state, starts reloading after the 0.22 s beat with `MAGAZINE EMPTY // AUTO-RELOAD`, and completes at 30/180. 0 reserve does not auto-reload. Switching to an empty sidearm (0/96) auto-reloads after the switch.
+- Exfil guidance gating: completing the objective while 8 hostiles remain keeps both the in-world guidance layer and the HUD EXFIL VECTOR hidden, yet standing on the physical pad still wins. Clearing all 8 hostiles first reveals the tall beam, `EXFIL` hologram, chevrons and HUD vector (`LOCKED // SECURE OBJECTIVE`); completing the objective then changes the vector to `ACTIVE // REACH THE PAD`. Restart hides the guide and marker again. In the Citadel, clearing the Command Guard shows `LOCKED // OVERLOAD THE UPLINK`.
+- The objective count label switches to `SECTOR CLEAR` when zero hostiles remain instead of claiming hostiles are still active.
 - Killing every hostile in the Citadel unlocks the uplink; the console rejects interaction before that and shows `UPLINK LOCKED // ELIMINATE COMMAND GUARD`. Killing everything and standing on the pad after the objective still requires the physical pad.
 - Clock expiry fails the mission; player death fails the mission; restart clears timer, alarms, objective, enemy deaths, extraction state, transcripts and archive entries.
 - Pointer lock: simulated rejection of `{ unadjustedMovement: true }` falls back to plain `requestPointerLock()` and captures the mouse; losing capture pauses; `RESUME` (a real user gesture) re-captures. When the window is unfocused Chrome rejects with `WrongDocumentError`, the HUD shows the retry prompt, and capture succeeds again after focus returns.

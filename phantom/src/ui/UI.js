@@ -45,6 +45,8 @@ export class UI {
     this.archiveLog = [];
     this.missionClock = 0;
     this.pauseLogTab = 'radio';
+    this.phase = 'SAFE_ZONE';
+    this.remainingHostiles = 0;
     this.tutorialVisible = false;
     this.tutorialSeen = this._readTutorialSeen();
     this._tutorialTimer = null;
@@ -106,6 +108,11 @@ export class UI {
       threatTitle: $('threat-title'),
       threatSub: $('threat-sub'),
       threatArrow: $('threat-arrow'),
+      exfilGuide: $('exfil-guide'),
+      exfilGuideArrow: $('exfil-guide-arrow'),
+      exfilGuideLabel: $('exfil-guide-label'),
+      exfilGuideDistance: $('exfil-guide-distance'),
+      exfilGuideState: $('exfil-guide-state'),
       tutorial: $('tutorial'),
       tutorialKey: $('tutorial-key'),
       tutorialKey2: $('tutorial-key-2'),
@@ -894,6 +901,7 @@ export class UI {
     this.hideIntel();
     this.hideEventBanner();
     this.hideThreatAlert();
+    this.updateExfilGuide({ visible: false });
     this.hideTutorial();
     this.setLockState({ locked: true, visible: false });
     this._focusRoot = null;
@@ -1121,6 +1129,18 @@ export class UI {
       }
     }
     this.el.objectiveBlock?.classList.toggle('is-cleared', total > 0 && remaining === 0);
+    this.remainingHostiles = Math.max(0, remaining);
+    this._syncHostileLabel();
+  }
+
+  _syncHostileLabel() {
+    if (!this.el.objectiveSubLabel) return;
+    if (this.remainingHostiles <= 0 && this.phase !== 'SAFE_ZONE') {
+      this.el.objectiveSubLabel.textContent = 'SECTOR CLEAR';
+      return;
+    }
+    this.el.objectiveSubLabel.textContent =
+      this.phase === 'EXTRACTION_ACTIVE' ? 'HOSTILES STILL ACTIVE' : 'HOSTILES REMAINING';
   }
 
   setObjectiveState({
@@ -1181,6 +1201,7 @@ export class UI {
     extraction = 'EXTRACTION',
     frozen = false,
   } = {}) {
+    this.phase = phase;
     const kicker = {
       SAFE_ZONE: 'SAFE ZONE // CLOCK HOLD',
       MISSION_ACTIVE: 'ACTIVE DIRECTIVE',
@@ -1191,10 +1212,7 @@ export class UI {
     }[phase] || 'ACTIVE DIRECTIVE';
     if (this.el.objectivePhase) this.el.objectivePhase.textContent = kicker;
     if (objective && this.el.objectiveTitle) this.el.objectiveTitle.textContent = objective;
-    if (this.el.objectiveSubLabel) {
-      this.el.objectiveSubLabel.textContent =
-        phase === 'EXTRACTION_ACTIVE' ? 'HOSTILES STILL ACTIVE' : 'HOSTILES REMAINING';
-    }
+    this._syncHostileLabel();
     if (this.el.timerLabel) {
       this.el.timerLabel.textContent = frozen ? 'EXFIL WINDOW' : 'TIME TO EXFIL';
     }
@@ -1273,6 +1291,38 @@ export class UI {
     }
     verticalRow.classList.toggle('is-up', up);
     verticalRow.classList.toggle('is-down', !up);
+  }
+
+  /**
+   * HUD extraction vector, revealed only after the operation is fully cleared.
+   * It is separate from the normal mission waypoint: it exists to point at the
+   * physical pad, and states plainly whether the objective has authorised it.
+   */
+  updateExfilGuide({
+    visible = false,
+    bearing = 0,
+    distance = 0,
+    active = false,
+    label = 'EXTRACTION',
+    lockReason = 'SECURE OBJECTIVE',
+  } = {}) {
+    if (!this.el.exfilGuide) return;
+    this.el.exfilGuide.classList.toggle('is-visible', Boolean(visible));
+    this.el.exfilGuide.classList.toggle('is-active', Boolean(active));
+    this.el.exfilGuide.setAttribute('aria-hidden', String(!visible));
+    if (!visible) return;
+    if (this.el.exfilGuideArrow) {
+      this.el.exfilGuideArrow.style.transform = `rotate(${(bearing * 180) / Math.PI}deg)`;
+    }
+    if (this.el.exfilGuideLabel) this.el.exfilGuideLabel.textContent = label;
+    if (this.el.exfilGuideDistance) {
+      this.el.exfilGuideDistance.textContent = `${String(Math.max(0, Math.round(distance))).padStart(3, '0')} M`;
+    }
+    if (this.el.exfilGuideState) {
+      this.el.exfilGuideState.textContent = active
+        ? 'ACTIVE // REACH THE PAD'
+        : `LOCKED // ${lockReason}`;
+    }
   }
 
   updateCompass(yaw) {
@@ -1733,6 +1783,7 @@ export class UI {
     this.hideIntel();
     this.hideEventBanner();
     this.hideThreatAlert();
+    this.updateExfilGuide({ visible: false });
     this.hideTutorial();
     this.setLockState({ locked: true, visible: false });
     // A restart is a fresh deployment: transcripts and recovered archives are

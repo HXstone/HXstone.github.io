@@ -188,6 +188,7 @@ export class MissionDirector {
       hint: this.objectiveHint,
     });
     this.ui.updateNavigation({ active: false });
+    this.ui.updateExfilGuide({ visible: false });
     this.ui.setIntelPrompt(false);
     this.ui.hideEventBanner();
   }
@@ -381,6 +382,24 @@ export class MissionDirector {
       targetY,
       vertical: this._resolveVertical(target, targetY, floor),
     });
+
+    // The big extraction vector is a post-clear reward: it only appears once
+    // every hostile is down, and points at the physical pad even while locked.
+    const extraction = this.extraction;
+    if (extraction) {
+      const gx = extraction.x - this.player.position.x;
+      const gz = extraction.z - this.player.position.z;
+      this.ui.updateExfilGuide({
+        visible: Boolean(this.world.extractionGuideVisible && this.started && !this.ended),
+        bearing: Math.atan2(gx, -gz) + this.player.yaw,
+        distance: Math.hypot(gx, gz),
+        active: this.extractionActive,
+        label: this.extractionLabel,
+        lockReason: this.requiresClear && this.objectiveReady && !this.objectiveComplete
+          ? 'OVERLOAD THE UPLINK'
+          : 'SECURE OBJECTIVE',
+      });
+    }
   }
 
   _objectiveReach() {
@@ -544,6 +563,7 @@ export class MissionDirector {
     this.ui.markTimerCritical(false);
     this.ui.setObjectiveState({ status: 'FAILED', hint: '' });
     this.ui.updateNavigation({ active: false });
+    this.ui.updateExfilGuide({ visible: false });
     this.ui.hideEventBanner();
     this.game.failMission(reason);
   }
@@ -556,6 +576,7 @@ export class MissionDirector {
     this.enemies?.setCombatEnabled(false);
     this.ui.setObjectiveState({ status: 'FAILED', hint: '' });
     this.ui.updateNavigation({ active: false });
+    this.ui.updateExfilGuide({ visible: false });
     this.ui.hideEventBanner();
     this.failureReason = reason;
   }
@@ -581,6 +602,7 @@ export class MissionDirector {
     });
     this.ui.setTimer(this.remaining, { frozen: true, label: 'TIME TO EXFIL' });
     this.ui.updateNavigation({ active: false });
+    this.ui.updateExfilGuide({ visible: false });
     this.ui.hideEventBanner();
     this.campaign?.onExtractionReached?.();
     this.game.completeMissionByExtraction();
