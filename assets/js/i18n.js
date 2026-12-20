@@ -3,84 +3,60 @@
    ---------------------------------------------------------
    页面默认语言是【英文】,HTML 里直接写英文原文。
    这里只维护【中文】对照表;切回英文时用元素上缓存的
-   data-en / data-en-html(首次运行自动保存)。
+   data-en(首次运行自动保存)。
    缺少的键保持英文,不会出现空白。
    ========================================================= */
 
 var I18N = {
   zh: {
-    /* ---- 导航 ---- */
+    "hero.eyebrow": "你好，我是 Hexun",
+    "hero.bio": "我是一名喜欢长跑的高中生。跑步之余，我用 AI 做游戏，也在这里写下自己的想法。",
+    "hero.cta1": "看我的作品",
+    "hero.cta2": "关于我",
+    "genre.2359": "住宿生活模拟",
+    "genre.phantom": "3D 战术射击",
+    "genre.dino": "无尽跑酷",
+    "work.title": "精选作品",
+    "notes.label": "随笔",
+    "notes.recent": "近期笔记",
+    "projects.label": "游戏库",
+    "projects.entries": "款游戏",
+    "projects.lead": "在浏览器里直接试玩，或点开标题，看看我做游戏的过程。",
+    "about.title": "你好，我是 Hexun。",
+    "about.p1": "我是一名高中生，在网上用 HX STONE 这个名字。平时喜欢长跑和踢足球，也会关注市场和国际新闻。",
+    "about.games": "放学以后",
+    "about.p2": "在《23:59》里，离熄灯还有六个小时。你会用来学习、休息，还是和朋友聊天？这是我喜欢做游戏的原因。我可以把一个再普通不过的晚上交给别人，看看他们会怎么过。",
+    "about.explore": "看看《23:59》",
+    "about.site": "这个网站是怎么做的",
+    "about.p3": "这个网站主要是我用 DeepSeek Harness 搭建的。我先说清楚想要什么，再打开浏览器自己试。觉得哪里不对劲，就把它描述出来，改完再试。",
+    "footer.credit": "主要使用 DeepSeek Harness 搭建",
+    "note.hello.li1Title": "作品",
+    "note.hello.li1": "：小游戏和以后做的各种东西，大多能直接在浏览器里打开。",
+    "note.hello.li2Title": "笔记",
+    "note.hello.li2": "：学习记录、折腾日志和一些零碎想法。",
+    "note.hello.li3Title": "关于",
+    "note.hello.li3": "：我在做什么，以及怎么联系我。",
     "skip": "跳到主要内容",
     "nav.primary": "主导航",
-    "nav.footer": "页脚导航",
     "nav.home": "首页",
     "nav.work": "作品",
-    "nav.projects": "作品",
     "nav.notes": "笔记",
     "nav.about": "关于",
-    "nav.games": "游戏",
     "nav.openMenu": "打开菜单",
     "nav.closeMenu": "关闭菜单",
     "lang.switchEn": "切换到英文",
     "lang.switchZh": "切换到中文",
-
-    /* ---- 首页 ---- */
     "page.home.title": "HX STONE — 学生 × 跑者 × AI 探索者",
-    "hero.eyebrow": "数字产品实验室 / 作品集 2026",
     "hero.p1": "学生",
     "hero.p4": "跑者",
     "hero.p2": "AI 探索者",
-    "hero.statement": "用 AI 和技术，<br>搭建我的未来。",
-    "hero.srSummary": "HX STONE — 一名探索 AI 的高中生，做一些小游戏、笔记和实验。",
-    "hero.bio": "我把好奇心做成一个个小东西——游戏、笔记和实验；和 AI 一起实现，再反复测到满意。",
-    "hero.cta1": "探索作品",
-    "hero.cta2": "阅读笔记",
-    "hero.note": "持续构建、测试、打磨。",
-    "hero.statusLabel": "实验室状态",
-    "fact.projects": "作品",
-    "fact.notes": "笔记",
-    "fact.games": "可玩游戏",
-    "fact.deps": "外部依赖",
-
-    "lab.label": "实验室 / 状态",
-    "lab.active": "活跃",
-    "lab.operator": "操作者",
-    "lab.role": "学生 / 构建者",
-    "lab.projects": "作品",
-    "lab.games": "游戏",
-    "lab.notes": "笔记",
-    "lab.cycle": "周期",
-    "lab.activeStatus": "活跃中",
-    "lab.current": "当前",
-    "lab.currentValue": "打磨 23:59",
-    "lab.stack": "工具链",
-    "lab.stackValue": "HTML / CSS / JS",
-    "lab.deps": "外部依赖",
-    "lab.depsValue": "00",
-    "lab.last": "最后校准",
     "img.avatar.alt": "HX STONE 的黑白字母组合标识。",
-
-    "status.legend": "LIVE 维护中 · EXPERIMENTAL 迭代中 · ARCHIVED 稳定归档",
-
-    "work.label": "索引 01 / 近期作品",
-    "work.title": "近期作品",
     "work.link": "全部作品",
-    "work.lead": "一些真实做过的东西。每个都从问题开始，到能玩、能用为止。",
     "work.mine.title": "扫雷",
-    "work.mine.desc": "经典扫雷：三档难度、计时器，第一下永远不会踩雷。",
     "work.dino.title": "恐龙快跑",
-    "work.dino.desc": "带难度曲线的跑酷：昼夜循环，键盘和触屏都能玩。",
     "work.tank.title": "坦克大战",
-    "work.tank.desc": "可破坏砖墙、敌方 AI 与本地最高分的街机坦克游戏。",
     "work.phantom.title": "PROJECT: PHANTOM",
-    "work.phantom.desc": "八个手工打造的黑区行动：连贯剧情、真实二层空间、战术哨兵分工，以及从安全区到撤离点的唯一倒计时。",
     "work.2359.title": "23:59 ｜ 住宿生",
-    "work.2359.desc": "扮演高中住宿生度过一个晚上：六小时、五项状态，每个选择都有代价。",
-    "work.2359.index": "游戏 / 2026",
-    "work.mine.index": "游戏 / 2026",
-    "work.dino.index": "游戏 / 2026",
-    "work.tank.index": "游戏 / 2026",
-    "work.phantom.index": "游戏 / 2026",
     "img.2359.alt": "23:59 住宿生模拟器的游戏界面：状态栏与行动日志。",
     "img.mine.alt": "扫雷游戏界面：9×9 棋盘、难度选择和计时器。",
     "img.dino.alt": "恐龙快跑游戏界面：灰色像素恐龙、仙人掌和分数。",
@@ -91,8 +67,6 @@ var I18N = {
     "play.dino": "试玩恐龙快跑（在新标签页打开）",
     "play.tank": "试玩坦克大战（在新标签页打开）",
     "play.phantom": "试玩 PROJECT: PHANTOM（在新标签页打开）",
-
-    "notes.label": "索引 02 / 笔记",
     "notes.title": "笔记",
     "notes.lead": "学习记录、折腾日志，和零碎的想法。",
     "notes.all": "全部笔记",
@@ -103,43 +77,25 @@ var I18N = {
     "notes.f.ideas": "想法",
     "notes.filterLabel": "按分类筛选笔记",
     "notes.entries": "篇笔记",
-    "notes.updated": "更新于 2026.10",
     "notes.count": "显示 {shown} / {total} 篇笔记",
     "notes.empty": "这个分类还没有笔记。",
     "notes.reset": "查看全部笔记",
-
-    /* ---- 页脚 ---- */
-    "footer.label": "联系方式",
-    "footer.big.1": "一起做点",
-    "footer.big.2": "有意思的。",
-    "footer.note": "随时欢迎聊聊 AI、足球或跑步。",
-    "footer.nav": "索引",
     "footer.contact": "写信给我",
-    "footer.gamesNote": "作品是案例研究；游戏直接进入可玩版本。",
-
-    /* ---- 作品页 ---- */
     "page.projects.title": "作品 · HX STONE",
-    "projects.label": "索引 / 05 个构建",
     "projects.title": "作品",
-    "projects.entries": "个构建",
-    "projects.lead": "五个真实做过的东西。每个都从问题开始，到能玩、能用为止。",
-    "projects.gamesNote": "这里是案例研究索引；游戏入口直接打开可玩版本。",
     "projects.legendLive": "LIVE 维护中",
     "projects.legendExperimental": "EXPERIMENTAL 迭代中",
     "projects.legendArchived": "ARCHIVED 稳定归档",
     "project.result": "结果",
     "project.stack": "技术栈",
-    "project.status": "状态",
     "project.build": "形态",
     "project.buildValue": "浏览器内可玩",
-    "project.enter": "打开",
     "projects.indexLabel": "项目索引",
     "case.play": "试玩",
     "case.playShort": "试玩",
     "case.study": "查看案例",
     "case.studyLabel": "案例研究",
     "case.buildNotes": "构建笔记",
-    "case.viewProject": "查看项目",
     "link.newTab": "（在新标签页打开）",
     "case.index": "案例 01",
     "case.index2": "案例 02",
@@ -172,45 +128,20 @@ var I18N = {
     "case.2359.solution": "七个行动、五项可视状态，状态告急时会告警并限制选择；再加上加权随机事件，以及每 14 天一结算的评级。",
     "case.2359.tech": "手写 HTML、CSS 和 JavaScript，事件库与引擎分离；存档和档案存在 localStorage。",
     "case.2359.result": "总共约 90 KB，零依赖。打开浏览器就能玩，还会把你每一轮完成的周期记录下来。",
-
     "step.problem": "问题",
     "step.thinking": "思考",
     "step.solution": "方案",
     "step.technology": "技术",
     "step.result": "结果",
-
-    /* ---- 关于页 ---- */
     "page.about.title": "关于 · HX STONE",
-    "about.label": "档案 / 关于",
-    "about.quote": "我用<em>好奇心</em>做东西。<br>AI 是我的<em>创造伙伴</em>。",
-    "about.p1": "我是一名高中生。足球和长跑让我保持状态；好奇心主要在 AI 上，也一直看市场和世界新闻。",
-    "about.p2": "我不像工程师那样写代码，所以我有自己的做法：先定下做什么、什么叫好，借 AI 抵达，再反复测试打磨到站得住。这个网站就是这么来的。",
-    "about.contact.title": "联系方式",
-    "about.sayhi": "打个招呼",
     "about.hello": "随时欢迎聊聊 AI、足球或跑步。",
-    "about.fact.role": "身份",
-    "about.fact.roleValue": "高中生 / 构建者",
-    "about.fact.focus": "关注",
-    "about.fact.focusValue": "AI · 产品 · 网页",
-    "about.fact.method": "方法",
-    "about.fact.methodValue": "构建 → 测试 → 打磨",
-    "about.fact.status": "状态",
-    "about.fact.statusValue": "开放交流",
-    "about.profileCaption": "操作者档案 / 2026",
-
-    /* ---- 笔记列表页 ---- */
     "page.notes.title": "笔记 · HX STONE",
-
-    /* ---- 404 ---- */
     "page.notfound.title": "页面走丢了 · HX STONE",
     "notfound.label": "错误 / 路由未找到",
     "notfound.title": "这个页面走丢了",
     "notfound.desc": "你要找的页面不存在，或者已经被移走了。",
     "notfound.home": "回到首页",
-
-    /* ---- 文章 ---- */
     "article.back": "← 返回笔记",
-
     "note.helloWorld.title": "你好，世界：我的个人数字空间 · HX STONE",
     "note.helloWorld.h1": "你好，世界：我的个人数字空间",
     "note.helloWorld.card.desc": "记录成长、探索科技，并留下属于自己的声音。",
@@ -223,7 +154,6 @@ var I18N = {
     "note.helloWorld.p3": "未来，我会在这个网站中分享关于 AI、科技、国际新闻以及个人成长的一些思考。这里可能会有我对新技术的观察，也可能会有学习过程中的总结、生活中的感悟，以及对世界变化的理解。我希望这些文字能够成为自己不断探索过程中的记录。",
     "note.helloWorld.h.future": "写给未来的自己",
     "note.helloWorld.p4": "未来几年，我不知道自己最终会走向哪里，也不知道会遇见怎样的挑战。但我希望自己能够始终保持好奇，持续学习，不断尝试新的事物，并在探索中逐渐成长。这个网站，就是我为未来留下的一份记录。希望多年以后再次打开它时，我能够看到一个不断进步、不断变化的自己。",
-
     "note.hello.title": "小站开张了 · HX STONE",
     "note.hello.h1": "小站开张了",
     "note.hello.card.desc": "为什么要做这个网站，以及我是怎么做出来的。",
@@ -231,9 +161,6 @@ var I18N = {
     "note.hello.h.why": "为什么做这个网站",
     "note.hello.p.why": "平时做了不少小东西：扫雷、恐龙快跑，还有那个住宿生小游戏。它们散落在电脑的各个文件夹里，想给别人看的时候总要翻半天。所以我需要一个固定的地方，把作品和笔记都放进来。",
     "note.hello.h.what": "这里会有什么",
-    "note.hello.li1": "<strong>作品</strong>：小游戏和以后做的各种东西，大多能直接在浏览器里打开。",
-    "note.hello.li2": "<strong>笔记</strong>：学习记录、折腾日志和一些零碎想法。",
-    "note.hello.li3": "<strong>关于</strong>：我在做什么，以及怎么联系我。",
     "note.hello.h.how": "我是怎么做出来的",
     "note.hello.p.how1": "老实说，我不像工程师那样写代码。我的办法是：把想要的效果尽可能说清楚，让 AI 帮忙实现，自己在浏览器里反复试，哪里不对就继续提要求。",
     "note.hello.p.how2": "这个网站就是这样一点点调出来的。所以如果你觉得哪里好看，功劳有一大半是 AI 的；如果哪里看着别扭，那多半是我没描述清楚 :)",
@@ -262,10 +189,6 @@ function cacheEnglishText() {
 
   document.querySelectorAll("[data-i18n]").forEach(function (el) {
     el.setAttribute("data-en", el.textContent);
-  });
-
-  document.querySelectorAll("[data-i18n-html]").forEach(function (el) {
-    el.setAttribute("data-en-html", el.innerHTML);
   });
 
   document.querySelectorAll("[data-i18n-alt]").forEach(function (el) {
@@ -312,20 +235,6 @@ function applyLang(lang) {
     }
   });
 
-  /* 带行内标签(如 <em> / <strong> / <br>)的文案走 innerHTML,避免结构被抹掉 */
-  document.querySelectorAll("[data-i18n-html]").forEach(function (el) {
-    var key = el.getAttribute("data-i18n-html");
-
-    if (lang === "zh") {
-      var value = I18N.zh[key];
-      if (value != null) el.innerHTML = value;
-    } else {
-      var en = el.getAttribute("data-en-html");
-      if (en != null) el.innerHTML = en;
-    }
-  });
-
-  /* Images and accessible names can carry translated copy too. */
   document.querySelectorAll("[data-i18n-alt]").forEach(function (el) {
     var key = el.getAttribute("data-i18n-alt");
 

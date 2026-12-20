@@ -15,21 +15,19 @@
      ../assets/js/i18n.js 的 zh 表里补上对应键
   7. 本文件不会被任何页面链接到,留着当模板即可
 
-  风格约束(改样式前先读):
-    只用 assets/css/base.css 里已有的 class 与 token,不新增装饰性样式。
-    石墨黑表面、8px 面板圆角、1px 细边框;交互只改颜色、边框、透明度
-    和非常轻微的位移。颜色/字号/间距一律引用 CSS 变量。
   ============================================================
 -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Note title · HX STONE</title>
 <meta name="description" content="One-line summary.">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#070a0c">
-<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#f8f7f2">
+<meta name="color-scheme" content="light">
 <link rel="icon" type="image/svg+xml" href="../assets/img/favicon.svg">
 <link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png">
 <link rel="stylesheet" href="../assets/css/base.css">
@@ -51,11 +49,14 @@
     </button>
     <nav class="site-nav" id="site-nav" aria-label="Primary" data-i18n-aria-label="nav.primary">
       <a href="../index.html" data-i18n="nav.home">Home</a>
-      <a href="../projects.html" data-i18n="nav.work">Work</a>
+      <a href="../projects.html" data-i18n="nav.work">Projects</a>
       <a href="../notes.html" aria-current="page" data-i18n="nav.notes">Notes</a>
       <a href="../about.html" data-i18n="nav.about">About</a>
-      <button class="lang-toggle" type="button">中文</button>
     </nav>
+    <div class="tools">
+      <button class="lang-toggle" type="button" hidden><span>中文</span></button>
+      <a class="github" href="https://github.com/HXstone" aria-label="GitHub · HXstone"></a>
+    </div>
   </div>
 </header>
 
@@ -94,32 +95,10 @@
 </main>
 
 <footer class="site-footer">
-  <div class="container grid footer-grid" data-reveal>
-    <div class="col-full lg-col-7">
-      <p class="label label--on-dark" data-i18n="footer.label">Contact</p>
-      <h2 class="footer-big">
-        <span data-i18n="footer.big.1">Let's build</span>
-        <span class="accent" data-i18n="footer.big.2">something.</span>
-      </h2>
-      <p class="footer-note" data-i18n="footer.note">Always happy to talk about AI, football or running.</p>
-    </div>
-
-    <nav class="col-full md-col-3 lg-col-4 lg-col-start-9 footer-col" aria-label="Footer" data-i18n-aria-label="nav.footer">
-      <p class="label" data-i18n="footer.nav">Index</p>
-      <div class="footer-links">
-        <a href="../index.html" data-i18n="nav.home">Home</a>
-        <a href="../projects.html" data-i18n="nav.work">Work</a>
-        <a href="../projects.html#game-2359" data-i18n="nav.games">Games</a>
-        <a href="../notes.html" data-i18n="nav.notes">Notes</a>
-        <a href="../about.html" data-i18n="nav.about">About</a>
-      </div>
-      <p class="footer-games-note" data-i18n="footer.gamesNote">Work is the case-study index; Games opens the playable builds.</p>
-    </nav>
-
-    <div class="col-full footer-meta">
-      <span>© <span data-year>2026</span> HX STONE</span>
-      <a href="mailto:hexun120716@outlook.com" data-i18n="footer.contact">Email me</a>
-    </div>
+  <div class="container footer-inner">
+    <span>© <span data-year>2026</span> HX STONE</span>
+    <span data-i18n="footer.credit">Built primarily with DeepSeek Harness</span>
+    <a href="mailto:hexun120716@outlook.com"><span data-i18n="footer.contact">Email me</span> ↗</a>
   </div>
 </footer>
 

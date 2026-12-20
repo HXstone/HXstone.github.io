@@ -2,7 +2,9 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'sha256-uwSwT3hWq51BGcE7FPfkqz4U72MvhFEzybschOf1j7I='; style-src 'sha256-Fx8jnUQ287g2yDMGyRFKZCA0NoC0GOKYI7YdStLKGjA='">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#050505">
   <title>Tank Battle · 坦克大战</title>
   <meta name="description" content="A playable Tank Battle game with destructible walls, enemy AI and touch controls.">
@@ -32,7 +34,9 @@
   const c=document.getElementById('game'),x=c.getContext('2d'),W=c.width=608,H=c.height,T=32,COLS=W/T,ROWS=H/T;
   const ui={score:document.getElementById('score'),lives:document.getElementById('lives'),best:document.getElementById('best'),map:document.getElementById('mapNo')};
   const KEY={up:false,down:false,left:false,right:false,fire:false}; let walls,player,enemies,bullets,particles,score,lives,state,last,spawnClock,level;
-  let best=+(localStorage.getItem('tank-battle-best')||0); ui.best.textContent=String(best).padStart(4,'0');
+  let best=0;
+  try { const saved=Number(localStorage.getItem('tank-battle-best')); if(Number.isSafeInteger(saved)&&saved>0) best=saved; } catch {}
+  ui.best.textContent=String(best).padStart(4,'0');
   const dirs=[[0,-1],[1,0],[0,1],[-1,0]], clamp=(n,a,b)=>Math.max(a,Math.min(b,n)), rand=a=>Math.floor(Math.random()*a);
 
   /* ---------- 地图:一张固定的经典布局 ----------
@@ -72,7 +76,7 @@
   function map(){mapIndex=(mapIndex+1)%TEMPLATES.length;const g=Array.from({length:ROWS},()=>Array(COLS).fill('.'));for(const [dir,r,c,n] of TEMPLATES[mapIndex])for(let i=0;i<n;i++){const rr=r+(dir==='v'?i:0),cc=c+(dir==='h'?i:0);g[rr][cc]=i%3===0?'B':'#'}if(!validateMap(g))throw new Error('Unplayable authored map '+(mapIndex+1));return g}
   function reset(){walls=map();score=0;lives=3;level=1;state='play';bullets=[];particles=[];enemies=[];spawnClock=0;player={x:START[0]*T+4,y:START[1]*T+4,d:0,cd:0,inv:1.8}; for(let i=0;i<3;i++) spawn(); renderUI()}
   function spawn(){let p=SPAWNS[rand(SPAWNS.length)];enemies.push({x:p[0]*T+4,y:p[1]*T+4,d:2,cd:.8+Math.random(),turn:.35+Math.random()*1.4,dead:0})}
-  function renderUI(){ui.map.textContent=String(mapIndex+1).padStart(2,'0')+' / 20';ui.score.textContent=String(score).padStart(4,'0');ui.lives.textContent='●'.repeat(lives)+'○'.repeat(3-lives);if(score>best){best=score;localStorage.setItem('tank-battle-best',best);ui.best.textContent=String(best).padStart(4,'0')}}
+  function renderUI(){ui.map.textContent=String(mapIndex+1).padStart(2,'0')+' / 20';ui.score.textContent=String(score).padStart(4,'0');ui.lives.textContent='●'.repeat(lives)+'○'.repeat(3-lives);if(score>best){best=score;try { localStorage.setItem('tank-battle-best',best); } catch {}ui.best.textContent=String(best).padStart(4,'0')}}
   function solid(px,py){if(px<0||py<0||px+24>W||py+24>H)return true;let a=Math.floor(px/T),b=Math.floor(py/T),d=Math.floor((px+23)/T),e=Math.floor((py+23)/T);for(let r=b;r<=e;r++)for(let q=a;q<=d;q++)if(walls[r]?.[q]==='#'||walls[r]?.[q]==='B')return true;return false}
   /* 车道对齐 —— 「转身后推不动」的根因修复。
      坦克 24 宽、格子 32,格内偏移只有落在 LANE(4) 上时才完整待在一格内。

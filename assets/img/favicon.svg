@@ -1,6 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="HX STONE">
-  <rect width="64" height="64" rx="12" fill="#070a0c"/>
-  <rect x="1.5" y="1.5" width="61" height="61" rx="10.5" fill="none" stroke="#222b32"/>
-  <path d="M15 17.5v29M28 17.5v29M15 32h13" fill="none" stroke="#a8d0e0" stroke-width="4"/>
-  <path d="M38 17.5 50 46.5M50 17.5 38 46.5" fill="none" stroke="#f2f4f7" stroke-width="4"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="12" fill="#191916"/>
+  <g fill="#f8f7f2" transform="translate(13 19) scale(.86) skewX(-16)">
+    <path d="M0 0H8V11H16V0H24V30H16V19H8V30H0Z"/>
+    <path d="M25 0H34L39 9L44 0H53L44 15L53 30H43L38.5 21L34 30H25L34 15Z"/>
+  </g>
+  <rect x="48" y="48" width="7" height="7" fill="#fc5019"/>
 </svg>

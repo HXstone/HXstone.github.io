@@ -36,16 +36,16 @@ Requires Node.js **20.19+** (22.12+ recommended).
 
 ```bash
 cd phantom
-npm install
-npm run dev
-# open the printed URL, usually http://localhost:5178
+pnpm install --frozen-lockfile
+pnpm run dev
+# open the printed URL, usually http://127.0.0.1:5178
 ```
 
 Production build:
 
 ```bash
-npm run build     # writes ./dist
-npm run preview   # serves the production build locally
+pnpm run build     # writes ./dist
+pnpm run preview   # serves the production build locally
 ```
 
 The compiled build is committed at `phantom/dist/`, so GitHub Pages can serve it without a build step:

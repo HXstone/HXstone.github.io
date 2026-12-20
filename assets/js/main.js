@@ -30,13 +30,12 @@
     if (!langBtn) return;
 
     var isZh = lang === "zh";
-    langBtn.textContent = isZh ? "EN" : "中文";
+    langBtn.hidden = false;
+    langBtn.querySelector("span").textContent = isZh ? "EN" : "中文";
     langBtn.setAttribute(
       "aria-label",
       t(isZh ? "lang.switchEn" : "lang.switchZh")
     );
-    /* The button is a two-state switch, so expose its state as well. */
-    langBtn.setAttribute("aria-pressed", isZh ? "true" : "false");
   }
 
   if (typeof cacheEnglishText === "function" && typeof applyLang === "function") {
@@ -126,26 +125,12 @@
     refreshMenuButton();
   }
 
-  /* ---------- Header scroll state ---------- */
-
-  if (header) {
-    var scrollQueued = false;
-
-    function syncHeader() {
-      header.classList.toggle("is-scrolled", window.scrollY > 6);
-      if (typeof revealPass === "function") revealPass();
-      scrollQueued = false;
-    }
-
-    window.addEventListener("scroll", function () {
-      if (!scrollQueued) {
-        window.requestAnimationFrame(syncHeader);
-        scrollQueued = true;
-      }
-    }, { passive: true });
-
-    syncHeader();
-  }
+  document.addEventListener("click", function (event) {
+    if (menuIsOpen() && !header.contains(event.target)) closeMenu(false);
+  });
+  document.addEventListener("focusin", function (event) {
+    if (menuIsOpen() && !header.contains(event.target)) closeMenu(false);
+  });
 
   /* ---------- Note category filter ---------- */
 
@@ -201,6 +186,10 @@
 
   if (filters.length && notes.length) {
     filters.forEach(function (btn) {
+      var category = btn.getAttribute("data-filter");
+      btn.hidden = category !== "all" && !notes.some(function (note) {
+        return note.getAttribute("data-cat") === category;
+      });
       btn.addEventListener("click", function () {
         currentFilter = btn.getAttribute("data-filter") || "all";
         setFilterState(currentFilter);
@@ -220,51 +209,6 @@
 
     setFilterState(currentFilter);
     refreshNotesUI();
-  }
-
-  /* ---------- Below-fold entrance ---------- */
-
-  var motionOK = !window.matchMedia ||
-    !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  var revealItems = [];
-
-  /* Reveal anything that has entered (or already passed) the viewport.
-     Checking positions on scroll also catches anchor jumps and restored
-     scroll positions, where an IntersectionObserver can skip elements
-     that were never painted. */
-  function revealPass() {
-    if (!revealItems || !revealItems.length) return;
-
-    var limit = window.innerHeight * 0.94;
-
-    for (var i = revealItems.length - 1; i >= 0; i -= 1) {
-      var el = revealItems[i];
-
-      if (el.getBoundingClientRect().top < limit) {
-        el.classList.add("is-in");
-        revealItems.splice(i, 1);
-      }
-    }
-  }
-
-  if (motionOK) {
-    revealItems = Array.prototype.slice
-      .call(document.querySelectorAll("[data-reveal]"))
-      .filter(function (el) {
-        return el.getBoundingClientRect().top > window.innerHeight;
-      });
-
-    if (revealItems.length) {
-      document.documentElement.classList.add("motion-ready");
-
-      revealItems.forEach(function (el) {
-        el.classList.add("will-reveal");
-      });
-
-      revealPass();
-      window.addEventListener("resize", revealPass, { passive: true });
-    }
   }
 
   /* ---------- Footer year ---------- */
