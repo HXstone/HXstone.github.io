@@ -163,7 +163,7 @@ export class Game {
         onDamage: (payload) => this._handlePlayerDamage(payload),
         onDeath: () => this._handlePlayerDeath(),
         onHeal: (amount) => {
-          if (amount > 0) this.ui.showToast(`BIOCELL ABSORBED // +${Math.round(amount)} INTEGRITY`, 2100);
+          if (amount > 0) this.ui.showToast(`+${Math.round(amount)} HEALTH`, 1600);
         },
       },
     });
@@ -181,21 +181,11 @@ export class Game {
         onShot: () => {},
         onHit: (info) => this.ui.showHitmarker(info),
         onKill: () => this.ui.showHitmarker({ killed: true }),
-        onReloadStart: (duration, info = {}) => {
-          this.ui.showToast(
-            info.automatic ? 'MAGAZINE EMPTY // AUTO-RELOAD' : 'MAGAZINE RELEASE // RELOADING',
-            1300,
-          );
-        },
         onReloadProgress: (progress) => this.ui.setReloadState(this.weapons.reloading, progress),
         onReloadEnd: () => this.ui.setReloadState(false),
-        onEmpty: () => this.ui.showToast(
-          this.weapons.currentReserve > 0
-            ? 'MAGAZINE EMPTY // AUTO-RELOAD'
-            : 'MAGAZINE EMPTY // NO RESERVE',
-          1600,
-        ),
-        onWeaponSwitch: (weapon) => this.ui.showToast(`${weapon.name} // ${weapon.mode}`, 1200),
+        onEmpty: () => {
+          if (this.weapons.currentReserve === 0) this.ui.showToast('OUT OF AMMO', 1600);
+        },
       },
     });
 
@@ -274,7 +264,6 @@ export class Game {
     this.input.onLockError = (reason) => {
       if (this.state === 'playing' || this.state === 'paused') {
         this.ui.setLockState({ locked: false, visible: true, error: reason || 'blocked' });
-        this.ui.showToast('MOUSE CAPTURE BLOCKED // CLICK THE VIEWPORT TO RETRY', 2600);
       }
     };
 
@@ -300,6 +289,16 @@ export class Game {
           return;
         }
       }
+      // Debrief buttons receive focus automatically. Keep the redeploy
+      // shortcut available there without overriding native key activation.
+      const reloadKey = this.settings.get('bindings')?.reload;
+      const onDebrief = this.state === 'victory' || this.state === 'defeat';
+      const activating = event.target?.closest?.('button') && ['Space', 'Enter', 'NumpadEnter'].includes(event.code);
+      if (onDebrief && !this.ui.modal && !event.repeat && !activating && event.code === reloadKey) {
+        event.preventDefault();
+        this.restartMission();
+        return;
+      }
       // Let native controls handle Enter/Space and prevent repeats leaking
       // through modal transitions into a new mission.
       if (event.repeat || this.ui.modal || event.target?.closest?.(
@@ -314,11 +313,6 @@ export class Game {
         this.resumeMission();
         return;
       }
-      const reloadKey = this.settings.get('bindings')?.reload;
-      if (reloadKey && event.code === reloadKey && (this.state === 'victory' || this.state === 'defeat') && !this.ui.modal) {
-        event.preventDefault();
-        this.restartMission();
-      }
       if (event.code === 'Enter' && this.state === 'menu' && !this.ui.modal) {
         this.startMission();
       }
@@ -327,7 +321,7 @@ export class Game {
     this.canvas.addEventListener('webglcontextlost', (event) => {
       event.preventDefault();
       if (this.state === 'playing') this.pauseMission();
-      this.ui.showToast('RENDER CONTEXT LOST // REFRESH TO RECOVER', 6000);
+      this.ui.showToast('Graphics interrupted. Refresh the page.', 6000);
     });
 
     this._onResize();
@@ -403,9 +397,6 @@ export class Game {
         visible: !locked,
         error: locked ? null : this.input.lastLockError,
       });
-      if (!locked) {
-        this.ui.showToast('CLICK THE VIEWPORT TO CAPTURE THE MOUSE', 2600);
-      }
     });
 
     this.audio.unlock().then(() => {
@@ -416,7 +407,6 @@ export class Game {
     this.resetMission();
     this.state = 'playing';
     this.ui.enterGame();
-    this.ui.showToast(this.level.startToast, 2300);
     this.campaign?.begin();
     this.mission?.begin();
     // The first-run briefing is intentionally shown after the HUD is live, so
@@ -440,7 +430,6 @@ export class Game {
         visible: true,
         error: this.input.lastLockError,
       });
-      this.ui.showToast('MOUSE CAPTURE BLOCKED // CLICK THE VIEWPORT', 2600);
       return;
     }
     this.ui.setLockState({ locked: true, visible: false });
@@ -495,7 +484,6 @@ export class Game {
     this.ui.enterGame();
     this.audio.setPaused(false);
     this.audio.unlock().then(() => this._applyBusVolumes());
-    this.ui.showToast('REDEPLOYING // OPERATION RESET', 1800);
     this.campaign?.begin();
     this.mission?.begin();
     this._last = performance.now();
@@ -890,7 +878,7 @@ export class Game {
         game.mission.elapsed = Math.max(0, game.mission.timeLimit - clamped);
         game.gameTime = game.mission.elapsed;
         game.mission.started = clamped < game.mission.timeLimit;
-        game.ui.setTimer(clamped, { frozen: false, label: 'TIME TO EXFIL' });
+        game.ui.setTimer(clamped, { frozen: false, label: 'TIME LEFT' });
         return true;
       },
       damageEnemy(index, amount = 50) {
@@ -1225,24 +1213,18 @@ export class Game {
     this.ui.flashHit();
     if (enemy.role === 'commander') {
       this.ui.hideThreatAlert();
-      this.ui.showToast('COMMAND SIGNAL TERMINATED // WARDEN OFFLINE', 2400);
       this.ui.showEventBanner({
         id: 'commander-down',
-        kicker: 'COMMAND-GRADE SIGNAL',
+        kicker: 'WARDEN CLASS',
         title: 'COMMANDER DOWN',
-        sub: 'SENTINEL COMMAND NETWORK DEGRADED',
+        sub: 'Command network disrupted',
         accent: 'red',
         hold: 3400,
       });
       this.audio.commanderDown();
       return;
     }
-    this.ui.showToast(
-      info.headshot
-        ? 'CRITICAL NEUTRALIZATION // HEADSHOT'
-        : 'HOSTILE SIGNAL NEUTRALIZED',
-      1200,
-    );
+    if (info.headshot) this.ui.showToast('HEADSHOT', 1200);
   }
 
   _handleEnemyTelegraph(enemy, info = {}) {
@@ -1254,9 +1236,9 @@ export class Game {
     const bearing = this.ui.relativeBearing(enemy.position, this.player.position, this.player.yaw);
     this.ui.showThreatAlert({
       title: 'MARKSMAN LOCK',
-      sub: info.distance !== null
-        ? `LONG-RANGE CHARGE // ${Math.round(info.distance)} M — BREAK LINE OF SIGHT`
-        : 'LONG-RANGE CHARGE // BREAK LINE OF SIGHT',
+      sub: Number.isFinite(info.distance)
+        ? `${Math.round(info.distance)} m · Break line of sight`
+        : 'Break line of sight',
       accent: 'amber',
       bearing,
       duration: 2600,
@@ -1271,9 +1253,9 @@ export class Game {
     const bearing = this.ui.relativeBearing(enemy.position, this.player.position, this.player.yaw);
     this.ui.showThreatAlert({
       title: 'COMMANDER ACTIVE',
-      sub: info.distance !== null
-        ? `COMMAND-GRADE SIGNAL // ${Math.round(info.distance)} M — EXPECT ESCORT`
-        : 'COMMAND-GRADE SIGNAL // EXPECT ESCORT',
+      sub: Number.isFinite(info.distance)
+        ? `${Math.round(info.distance)} m · Expect an escort`
+        : 'Expect an escort',
       accent: 'red',
       bearing,
       duration: 3000,
@@ -1299,8 +1281,8 @@ export class Game {
     // remain the only route to success; clearing the map simply removes pressure.
     this.ui.showToast(
       this.mission?.objectiveComplete
-        ? 'ALL HOSTILES DOWN // EXFIL GUIDANCE ONLINE'
-        : 'SECTOR CLEAR // EXFIL GUIDANCE ONLINE // OBJECTIVE STILL PENDING',
+        ? 'Sector clear. Head to extraction.'
+        : 'Sector clear. Secure the objective.',
       2600,
     );
     this.audio.pickup();
@@ -1311,7 +1293,7 @@ export class Game {
     const count = this.enemies.deployWave(waveNumber);
     if (count > 0) {
       this.ui.showToast(
-        `CROWN GUARD DEPLOYED // ${String(count).padStart(2, '0')} NEW SIGNALS`,
+        `CROWN GUARD  +${count}`,
         2400,
       );
       this._signalDeployment();
@@ -1324,7 +1306,7 @@ export class Game {
     const count = this.enemies.deployRemainingReserves();
     if (count > 0) {
       this.ui.showToast(
-        `ALARM RESPONSE // ${String(count).padStart(2, '0')} ADDITIONAL SIGNALS`,
+        `REINFORCEMENTS  +${count}`,
         2400,
       );
       this._signalDeployment();
@@ -1383,7 +1365,6 @@ export class Game {
       });
       this.ui.setPickupPrompt(false);
       if (pressed) {
-        this.ui.showToast(lockedPrompt.label, 2200);
         this.audio.uiClick();
       }
       return;
@@ -1410,7 +1391,6 @@ export class Game {
       if (this.pickupTarget !== medkit) {
         this.pickupTarget = medkit;
         this.ui.setPickupPrompt(true);
-        this.ui.showToast('BIOCELL IN RANGE // PRESS F TO COLLECT', 1300);
       }
       if (pressed && !this._fHandled) {
         this.world.consumeMedkit(medkit);
@@ -1436,7 +1416,7 @@ export class Game {
   _handleWaveDeployed({ wave, totalWaves, deployed }) {
     if (this.state !== 'playing') return;
     this.ui.showToast(
-      `REINFORCEMENT WAVE ${String(wave).padStart(2, '0')}/${String(totalWaves).padStart(2, '0')} // ${deployed} NEW SIGNALS`,
+      `WAVE ${wave}/${totalWaves} · REINFORCEMENTS +${deployed}`,
       2600,
     );
     this._signalDeployment();
@@ -1529,7 +1509,7 @@ export class Game {
         this.ui.setDeployment(this.enemies);
         this.ui.setTimer(this.mission.remaining, {
           frozen: !this.mission.started,
-          label: this.mission.started ? 'TIME TO EXFIL' : 'EXFIL WINDOW',
+          label: this.mission.started ? 'TIME LEFT' : 'EXFIL WINDOW',
         });
       }
       this.ui.updateCompass(this.player.yaw);

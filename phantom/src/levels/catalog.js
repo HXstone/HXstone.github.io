@@ -31,8 +31,7 @@ const LEVEL_LIST = [
     clearToast: 'ALL HOSTILE SIGNALS OFFLINE // EXFIL READY',
     hero:
       'Six hours ago SITE-09 stopped answering. Eight autonomous sentinels hold the command deck, and the CROWN archive is still inside. Breach the blacksite, recover the key, and reach the service lift before Command seals it.',
-    brief:
-      'An unregistered research cell beneath the Kestrel industrial complex. Command calls CROWN a weapon; the last transmission is countersigned by a scientist Command says is dead.',
+    brief: 'A scientist presumed dead signed the last transmission from SITE-09. Recover the CROWN key.',
     victoryCopy:
       'The CROWN key is out of SITE-09 and the service lift seals behind you. The archive is no longer a rumour Command can bury.',
     defeatCopy:
@@ -67,8 +66,7 @@ const LEVEL_LIST = [
     clearToast: 'CASTING LINE SILENT // ASHLINE SECURED',
     hero:
       'Ashline’s casting floor built eighteen sentinel chassis under a civil contract. The crane-control gallery holds the production log. Reach the upper deck, secure the log, and get back to the loading gate before the furnace line restarts.',
-    brief:
-      'A decommissioned ironworks still drawing power. The furnace deck has been running unattended, and the crane-control gallery is sealed from below.',
+    brief: 'The abandoned foundry is still drawing power. Reach the crane controls on the upper deck.',
     victoryCopy:
       'The crane log leaves Ashline in your hands. Eighteen chassis, eighteen accepted bodies, one missing iteration — Command can no longer call the plant abandoned.',
     defeatCopy:
@@ -103,8 +101,7 @@ const LEVEL_LIST = [
     clearToast: 'QUAY SECURED // K-7 SIGNAL DARK',
     hero:
       'K-7 is the Citadel’s supply throat. Nineteen cryo pods were signed for CROWN; eighteen are still on the quay. Climb to the manifest office above the loading bay, recover the bill of lading, then cross the container canyons to the west skiff.',
-    brief:
-      'An automated cargo terminal last pinged during a storm. The gantry crane is still moving, one cryo pod is empty, and the manifest has been edited from inside the yard.',
+    brief: 'Someone altered the cargo manifest during the storm. One cryo pod is empty.',
     victoryCopy:
       'The manifest leaves K-7 with the nineteenth pod listed as “in transit.” CROWN’s supply line is no longer a shipping error; it is a trail.',
     defeatCopy:
@@ -139,8 +136,7 @@ const LEVEL_LIST = [
     clearToast: 'STATION SEALED // VOSTOK-3 SECURED',
     hero:
       'Vostok-3 is buried under forty metres of ice and running on backup heat. Dr. Vale’s observation gallery sits above the sealed lab. Take the gallery stair, pull her shutdown log, and reach the old north evac hatch before the station goes cold.',
-    brief:
-      'A cryogenic research station cut off by a whiteout. Internal doors are cycling on their own, and the core temperature is falling past safe limits.',
+    brief: 'The station is cut off by a blizzard. Find Vale’s log in the observation gallery.',
     victoryCopy:
       'Vale’s log is out. She did not come to Vostok-3 to hide from the sentinels. She came here to wake them.',
     defeatCopy:
@@ -175,8 +171,7 @@ const LEVEL_LIST = [
     clearToast: 'LAUNCH RING COLD // ECHO-4 SECURED',
     hero:
       'Echo-4 was erased from every map for a reason. There is no payload in the silo, but there is a transfer record on the launch-control gantry. Climb the west stair, pull the log, and cross the ring to the north service tunnel.',
-    brief:
-      'A launch complex buried under a decommissioned radar station. The silo still has power, the cradle is empty, and something below is answering the perimeter ping.',
+    brief: 'The launch cradle is empty. A signal is coming from deep inside the silo.',
     victoryCopy:
       'The launch record confirms CROWN left Echo-4 six hours before SITE-09 went dark. The order carries Voss’s signature.',
     defeatCopy:
@@ -211,8 +206,7 @@ const LEVEL_LIST = [
     clearToast: 'OUTPOST CLEAR // REDLINE-6 SECURED',
     hero:
       'Redline-6 is the last ground node before the Citadel. The preauthorization order for BLACKOUT is in the ops block, signed six hours before SITE-09 went dark. Cross the open yard, pull the order, and reach the radar LZ.',
-    brief:
-      'A frontier resupply post gone silent at dusk. Long-range thermal contacts are holding fixed positions around the radar array.',
+    brief: 'The outpost went silent at dusk. Thermal scans show sentinels around the radar array.',
     victoryCopy:
       'The preauthorization order is dated before the blackout. BLACKOUT was not a response to an emergency; it was the plan.',
     defeatCopy:
@@ -247,8 +241,7 @@ const LEVEL_LIST = [
     clearToast: 'CONTAINMENT BREACH SEALED // HELIX-7 SECURE',
     hero:
       'Helix-7 holds the PHANTOM series index. Every iteration, every wipe, every deployment is logged in the containment ring. Recover the index, then reach the cold-storage lift behind the containment pod.',
-    brief:
-      'A private research campus abandoned mid-experiment. The observation ring is intact; the containment pods are not. Every sealed door opens inward.',
+    brief: 'The research team vanished mid-experiment. Search the containment lab for the index.',
     victoryCopy:
       'The index names iterations one through eighteen. All terminated. Iteration nineteen is marked active. There is no name left in the file — only the process.',
     defeatCopy:
@@ -283,8 +276,7 @@ const LEVEL_LIST = [
     clearToast: 'UPLINK OVERLOADING // EXFIL AUTHORIZED',
     hero:
       'Every route ends here. The Citadel is holding fifteen sentinels and a live uplink to the network. Break three defensive waves, overload the tower console, then run the south causeway before the archive pulse closes the blast doors.',
-    brief:
-      'The final blacksite. Its uplink has been broadcasting since SITE-09 went dark. No extraction plan survives contact with the core.',
+    brief: 'Clear three waves of sentinels, then overload the uplink at the base of the tower.',
     victoryCopy:
       'The archive is loose in every node from SITE-09 to the Citadel. Voss’s command channel is gone. KITE is still on the line, and the causeway doors are closing behind you.',
     defeatCopy:

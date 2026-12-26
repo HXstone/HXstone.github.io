@@ -111,7 +111,7 @@ export class CampaignDirector {
       return;
     }
     const fallback = threshold <= 60
-      ? [{ speaker: 'KITE', text: 'Whatever you are doing, stop doing it and get to the pad.' }]
+      ? [{ speaker: 'KITE', text: 'One minute left.' }]
       : [{ speaker: 'KITE', text: 'The exfil window is closing.' }];
     for (const line of fallback) this.say(line);
   }

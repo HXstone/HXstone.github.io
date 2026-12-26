@@ -108,18 +108,18 @@ export class MissionDirector {
   get objectiveHint() {
     switch (this.state) {
       case MISSION_STATE.SAFE_ZONE:
-        return 'CLOCK STARTS WHEN YOU LEAVE THE SAFE ZONE // KILLS NEVER END THE MISSION';
+        return 'Leave the safe zone to start the timer.';
       case MISSION_STATE.MISSION_ACTIVE:
         if (this.objectiveLocked) {
-          return 'COMMAND GUARD MUST FALL BEFORE THE UPLINK WILL ACCEPT INPUT';
+          return 'Clear all waves to unlock the uplink.';
         }
         if (this.requiresClear && this.objectiveReady && !this.objectiveComplete) {
-          return 'UPLINK UNLOCKED // OVERLOAD THE CONSOLE';
+          return 'Use the console at the tower base.';
         }
-        return 'KILLS DO NOT END THE MISSION // SECURE THE PRIMARY OBJECTIVE';
+        return 'Secure the objective to open extraction.';
       case MISSION_STATE.OBJECTIVE_COMPLETED:
       case MISSION_STATE.EXTRACTION_ACTIVE:
-        return `ENTER THE EXFIL PAD BEFORE 00:00 // ${this.extraction?.label || 'EXTRACTION'}`;
+        return 'Reach the pad before time runs out.';
       default:
         return '';
     }
@@ -184,7 +184,7 @@ export class MissionDirector {
       status: this.objectiveStatus,
       progress: 0,
       locked: this.requiresClear,
-      lockReason: this.requiresClear ? this.lockedLabel : '',
+      lockReason: this.requiresClear ? this.layout.objective.lockedLabel : '',
       hint: this.objectiveHint,
     });
     this.ui.updateNavigation({ active: false });
@@ -209,11 +209,10 @@ export class MissionDirector {
       status: this.objectiveStatus,
       progress: 0,
       locked: this.requiresClear,
-      lockReason: this.requiresClear ? this.lockedLabel : '',
+      lockReason: this.requiresClear ? this.layout.objective.lockedLabel : '',
       hint: this.objectiveHint,
     });
     this.ui.updateNavigation({ active: false });
-    this.ui.showToast('SAFE ZONE // CROSS THE THRESHOLD TO START THE CLOCK', 3200);
   }
 
   update(dt) {
@@ -264,17 +263,16 @@ export class MissionDirector {
       remaining: this.remaining,
       frozen: false,
     });
-    this.ui.setTimer(this.remaining, { frozen: false, label: 'TIME TO EXFIL' });
+    this.ui.setTimer(this.remaining, { frozen: false, label: 'TIME LEFT' });
     this.ui.setObjectiveState({
       status: this.objectiveStatus,
       progress: 0,
       locked: this.objectiveLocked,
-      lockReason: this.objectiveLocked ? this.lockedLabel : '',
+      lockReason: this.objectiveLocked ? this.layout.objective.lockedLabel : '',
       hint: this.objectiveHint,
     });
     this.ui.hideTutorial({ remember: true });
     this.ui.updateHostiles(this._hostileSummary());
-    this.ui.showToast('MISSION ACTIVE // EXFIL CLOCK RUNNING', 2200);
     this.audio?.heartbeat?.();
     this.campaign?.onMissionStart?.();
     this._updateNavigation();
@@ -352,6 +350,13 @@ export class MissionDirector {
     };
   }
 
+  get navigationLabel() {
+    if (this.extractionActive) return this.extractionLabel;
+    const objective = this.layout?.objective;
+    if (this.objectiveLocked) return objective?.lockedLabel || 'OBJECTIVE LOCKED';
+    return objective?.zoneLabel || objective?.promptLabel || 'OBJECTIVE';
+  }
+
   _updateNavigation() {
     const target = this.extractionActive ? this.extraction : this.layout?.objective;
     if (!target) {
@@ -366,14 +371,9 @@ export class MissionDirector {
     // Compass 0deg is north (-Z). Screen arrow rotates clockwise.
     const targetBearing = Math.atan2(dx, -dz);
     const locked = this.objectiveLocked && !this.extractionActive;
-    const label = this.extractionActive
-      ? `EXFIL // ${this.extractionLabel}`
-      : locked
-        ? this.lockedLabel
-        : `OBJECTIVE // ${this.layout.objective.zoneLabel || this.layout.objective.label}`;
     this.ui.updateNavigation({
       active: this.started && !this.ended,
-      label,
+      label: this.navigationLabel,
       distance,
       bearing: targetBearing + this.player.yaw,
       extraction: this.extractionActive,
@@ -483,12 +483,11 @@ export class MissionDirector {
     this.world.setAlarm(true);
     this.game.deployExtractionResponse();
     this.ui.setMissionPhase('EXTRACTION_ACTIVE', {
-      objective: `EXFIL // ${this.extraction?.label || 'EXTRACTION'}`,
-      extraction: this.extraction?.label || 'EXTRACTION',
+      objective: this.extractionLabel,
+      extraction: this.extractionLabel,
       remaining: this.remaining,
       frozen: false,
     });
-    this.ui.setObjective(`EXTRACT // ${this.extraction?.label || 'EXTRACTION'}`);
     this.ui.setObjectiveState({
       status: this.objectiveStatus,
       progress: 1,
@@ -496,11 +495,11 @@ export class MissionDirector {
       lockReason: '',
       hint: this.objectiveHint,
     });
-    this.ui.setTimer(this.remaining, { frozen: false, label: 'TIME TO EXFIL' });
+    this.ui.setTimer(this.remaining, { frozen: false, label: 'TIME LEFT' });
     this.ui.showEventBanner({
       id: 'extraction-active',
-      kicker: 'PRIMARY OBJECTIVE SECURED',
-      title: 'PROCEED TO EXFIL',
+      kicker: 'OBJECTIVE SECURED',
+      title: 'EXTRACT NOW',
       sub: this.extractionLabel,
       accent: 'amber',
       hold: 4200,
@@ -525,9 +524,9 @@ export class MissionDirector {
     });
     this.ui.showEventBanner({
       id: 'uplink-ready',
-      kicker: 'COMMAND GUARD BROKEN',
-      title: 'UPLINK EXPOSED',
-      sub: 'OVERLOAD THE UPLINK CONSOLE',
+      kicker: 'GUARD ELIMINATED',
+      title: 'UPLINK UNLOCKED',
+      sub: 'Overload the console',
       accent: 'cyan',
       hold: 4600,
     });
@@ -587,7 +586,7 @@ export class MissionDirector {
       lockReason: '',
       hint: '',
     });
-    this.ui.setTimer(this.remaining, { frozen: true, label: 'TIME TO EXFIL' });
+    this.ui.setTimer(this.remaining, { frozen: true, label: 'TIME LEFT' });
     this.ui.updateNavigation({ active: false });
     this.ui.updateExfilGuide({ visible: false });
     this.ui.hideEventBanner();
@@ -638,11 +637,7 @@ export class MissionDirector {
         const targetY = Number(target.y) || 0;
         const floor = target.floor ?? (targetY > 1 ? 2 : 1);
         return {
-          label: this.extractionActive
-            ? `EXFIL // ${this.extractionLabel}`
-            : this.objectiveLocked
-              ? this.lockedLabel
-              : `OBJECTIVE // ${this.layout.objective.zoneLabel || ''}`,
+          label: this.navigationLabel,
           targetY,
           floor,
           vertical: this._resolveVertical(target, targetY, floor),

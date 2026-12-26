@@ -1,6 +1,7 @@
 import './styles/base.css';
 import './styles/hud.css';
 import './styles/menus.css';
+import './styles/options.css';
 import { Game } from './core/Game.js';
 
 const canvas = document.getElementById('scene');
@@ -56,7 +57,7 @@ function boot() {
     return;
   }
 
-  if (bootStatus) bootStatus.textContent = 'BUILDING SITE-09';
+  if (bootStatus) bootStatus.textContent = 'Loading environment';
 
   try {
     const game = new Game(canvas);
@@ -65,12 +66,12 @@ function boot() {
       // The Vite dev server hosts only the game, not the parent portfolio.
       // Keep the exit links useful by pointing them at the published index.
       const liveIndex = 'https://hxstone.github.io/projects.html';
-      const exit = document.querySelector('.menu__exit');
+      const exits = document.querySelectorAll('.menu__exit');
       const brand = document.querySelector('.brand-lockup');
-      if (exit) exit.href = liveIndex;
+      for (const exit of exits) exit.href = liveIndex;
       if (brand) brand.href = liveIndex;
     }
-    if (bootStatus) bootStatus.textContent = 'NEURAL LINK ESTABLISHED';
+    if (bootStatus) bootStatus.textContent = 'Ready';
     console.info(
       '%cPROJECT: PHANTOM%c  //  SITE-09 tactical simulation online',
       'color:#6be7ff;font-weight:700;letter-spacing:.12em',

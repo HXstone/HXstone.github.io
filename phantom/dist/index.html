@@ -9,10 +9,10 @@
   <meta name="color-scheme" content="dark" />
   <title>PROJECT: PHANTOM — Tactical FPS</title>
   <meta name="description" content="PROJECT: PHANTOM is a playable tactical sci-fi FPS campaign: eight authored blacksite operations, a connected story, vertical firefights and a single extraction countdown. Built with Three.js." />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2306090c'/%3E%3Cpath d='M17 17h13c11 0 18 6 18 15S41 47 30 47H17V17Zm9 8v14h4c6 0 9-2.4 9-7s-3-7-9-7h-4Z' fill='%236be7ff'/%3E%3C/svg%3E" />
-  <script type="module" crossorigin src="./assets/index-BqjpQ-uk.js"></script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 48 36%27%3E%3Cpath fill=%27%23ff642f%27 d=%27M0 30 17 2h10L10 30zm15 0L32 2h10L25 30zm15 0 9-15 6 15z%27/%3E%3C/svg%3E" />
+  <script type="module" crossorigin src="./assets/index-BnUjWMfH.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/three-BTwCYpfS.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-CbKXtGSl.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-BOhYkgHT.css">
 </head>
 <body>
   <div id="app">
@@ -35,7 +35,6 @@
             <span class="status-dot"></span>
             <span id="objective-phase">SAFE ZONE</span>
           </div>
-          <div class="objective-block__role mono">PRIMARY OBJECTIVE</div>
           <div class="objective-block__title" id="objective-title">RECOVER CROWN KEY</div>
           <div class="objective-block__status">
             <span id="objective-status" class="objective-status mono">STANDBY</span>
@@ -47,7 +46,7 @@
           </div>
           <div class="objective-block__track"><span id="objective-fill"></span></div>
           <div class="objective-block__hint mono" id="objective-hint">
-            CLOCK STARTS WHEN YOU LEAVE THE SAFE ZONE // KILLS NEVER END THE MISSION
+            Leave the safe zone to start the timer.
           </div>
         </div>
 
@@ -74,14 +73,14 @@
         <div class="mission-stats">
           <div class="mission-stats__cell">
             <span class="k" id="timer-label">EXFIL WINDOW</span>
-            <strong id="timer" class="mono">12:00.0</strong>
+            <strong id="timer" class="mono">11:00.0</strong>
           </div>
           <div class="mission-stats__cell mission-stats__cell--hostiles">
-            <span class="k">TOTAL LEFT</span>
+            <span class="k">HOSTILES</span>
             <strong id="hostiles-remaining" class="mono">08</strong>
           </div>
           <div class="mission-stats__cell mission-stats__cell--kills">
-            <span class="k">KILLS <i>NOT VICTORY</i></span>
+            <span class="k">KILLS</span>
             <strong id="kill-count" class="mono">00<span>/08</span></strong>
           </div>
         </div>
@@ -107,7 +106,7 @@
           <span id="exfil-guide-arrow" class="exfil-guide__arrow"></span>
         </div>
         <div class="exfil-guide__body">
-          <span class="exfil-guide__kicker mono">EXFIL VECTOR // SECTOR CLEAR</span>
+          <span class="exfil-guide__kicker mono">EXTRACTION</span>
           <strong id="exfil-guide-label" class="exfil-guide__label">SERVICE LIFT</strong>
           <span class="exfil-guide__meta mono">
             <b id="exfil-guide-distance">000 M</b>
@@ -123,18 +122,17 @@
         </div>
         <ul class="tutorial__grid">
           <li><span class="tutorial__title mono">MOVE</span>
-            <p><kbd data-bind="forward">W</kbd> <kbd data-bind="left">A</kbd> <kbd data-bind="back">S</kbd> <kbd data-bind="right">D</kbd> · Leaving starts the clock.</p></li>
+            <p><kbd data-bind="forward">W</kbd> <kbd data-bind="left">A</kbd> <kbd data-bind="back">S</kbd> <kbd data-bind="right">D</kbd></p></li>
           <li><span class="tutorial__title mono">SECURE</span>
-            <p>Face the objective and press <kbd data-bind="interact">F</kbd>.</p></li>
+            <p>Face the target and press <kbd data-bind="interact">F</kbd>.</p></li>
           <li><span class="tutorial__title mono">EXTRACT</span>
-            <p>Reach the active pad before time runs out.</p></li>
+            <p>Reach the pad before time runs out.</p></li>
         </ul>
       </aside>
 
       <div id="lock-prompt" class="lock-prompt" role="status" aria-live="polite" aria-hidden="true">
         <span class="lock-prompt__dot"></span>
-        <span id="lock-prompt-text">MOUSE RELEASED // CLICK THE VIEWPORT TO RECAPTURE</span>
-        <kbd>CLICK</kbd>
+        <span id="lock-prompt-text">Click to capture the mouse</span>
       </div>
 
       <div id="crosshair" class="crosshair" aria-hidden="true">
@@ -152,42 +150,29 @@
 
       <div class="hud__bottom">
         <div class="vitals">
-          <div class="vitals__id">
-            <span class="vitals__label">OPERATIVE</span>
-            <span class="vitals__name">PHANTOM-1</span>
-          </div>
           <div class="vitals__bars">
             <div class="vital vital--health">
               <div class="vital__head">
-                <span>INTEGRITY</span>
-                <strong><span id="health-value">100</span><small>%</small></strong>
+                <span>Health</span>
+                <strong><span id="health-value">100</span></strong>
               </div>
               <div class="vital__track"><span id="health-fill"></span></div>
             </div>
             <div class="vital vital--shield">
               <div class="vital__head">
-                <span>BARRIER</span>
-                <strong><span id="shield-value">50</span><small>%</small></strong>
+                <span>Shield</span>
+                <strong><span id="shield-value">50</span></strong>
               </div>
               <div class="vital__track"><span id="shield-fill"></span></div>
             </div>
           </div>
-          <div id="low-health" class="vitals__warning">CRITICAL // SEEK COVER</div>
-        </div>
-
-        <div class="combat-tips">
-          <span><kbd data-bind="interact">F</kbd> INTERACT</span>
-          <span><kbd data-bind="reload">R</kbd> RELOAD</span>
-          <span><kbd data-bind="swap">Q</kbd> SWITCH</span>
-          <span><kbd data-bind="sprint">SHIFT</kbd> SPRINT</span>
-          <span><kbd>RMB</kbd> AIM</span>
-          <span><kbd data-bind="briefing">H</kbd> BRIEFING</span>
+          <div id="low-health" class="vitals__warning">Seek cover</div>
         </div>
 
         <div class="weapon-panel">
           <div class="weapon-panel__top">
             <span id="weapon-mode" class="mono">FULL AUTO</span>
-            <span class="weapon-panel__slot"><b>01</b> / PRIMARY</span>
+            <span class="weapon-panel__slot"><b>01</b></span>
           </div>
           <div class="weapon-panel__name" id="weapon-name">VK-7 SPECTER</div>
           <div class="ammo">
@@ -216,130 +201,84 @@
       <aside id="intel-card" class="intel-card" aria-live="polite">
         <div class="intel-card__head">
           <span id="intel-kicker" class="mono">ARCHIVE RECOVERED</span>
-          <span class="intel-card__close mono">F // CLOSE</span>
+          <span class="intel-card__close mono"><kbd data-bind="interact">F</kbd> Close</span>
         </div>
         <h3 id="intel-title">CROWN // WITNESS LOG</h3>
         <p id="intel-body"></p>
-        <div class="intel-card__foot mono"><span id="intel-speaker">DR. SERA VALE</span><span>ARCHIVE SEALED</span></div>
+        <div class="intel-card__foot mono"><span id="intel-speaker">DR. SERA VALE</span></div>
       </aside>
-      <div id="reload-prompt" class="reload-prompt"><span class="mono">MAG EMPTY</span><kbd>R</kbd><span>RELOAD</span></div>
-      <div id="pickup-prompt" class="pickup-prompt"><span class="mono">BIOCELL</span><span>PRESS F TO COLLECT</span></div>
+      <div id="reload-prompt" class="reload-prompt"><span class="mono">MAG EMPTY</span><kbd data-bind="reload">R</kbd><span>Reload</span></div>
+      <div id="pickup-prompt" class="pickup-prompt"><span class="mono">BIOCELL</span><span><kbd data-bind="interact">F</kbd> Collect</span></div>
       <div id="intel-prompt" class="intel-prompt"><span id="intel-prompt-label" class="mono">ARCHIVE NODE</span><span id="intel-prompt-action">READ</span><kbd id="intel-prompt-key">F</kbd></div>
-      <div class="hud__corner hud__corner--tl" aria-hidden="true"></div>
-      <div class="hud__corner hud__corner--tr" aria-hidden="true"></div>
-      <div class="hud__corner hud__corner--bl" aria-hidden="true"></div>
-      <div class="hud__corner hud__corner--br" aria-hidden="true"></div>
     </section>
 
     <!-- ================= MAIN MENU ================= -->
     <section id="menu" class="menu" aria-labelledby="game-title">
-      <div class="menu__shade" aria-hidden="true"></div>
       <header class="menu__top">
-        <a class="brand-lockup" href="../../projects.html" aria-label="Return to HX STONE work index">
-          <span class="brand-lockup__mark" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none"><path d="M6 26V6h10.5C24 6 28 9.4 28 16s-4 10-11.5 10H6Zm6-5h4.2c4.3 0 6.3-1.7 6.3-5s-2-5-6.3-5H12v10Z" fill="currentColor"/></svg>
-          </span>
-          <span class="brand-lockup__text">
-            <b>PHANTOM DIVISION</b>
-            <small>BLACKSITE OPERATIONS</small>
-          </span>
+        <a class="brand-lockup" href="../../projects.html" aria-label="HX STONE projects">
+          <svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><path d="M0 30 17 2h10L10 30zm15 0L32 2h10L25 30zm15 0 9-15 6 15z"/></svg> HX STONE
         </a>
-        <div class="menu__meta mono">
-          <span><i class="status-dot"></i>SIMULATION LIVE</span>
-          <span id="menu-location">SITE-09 / 04:17 N</span>
-          <span>BUILD 1.5.0</span>
+        <div class="utilities">
+          <button id="sound-toggle" type="button" class="icon-btn" aria-label="Mute audio" title="Mute audio">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="on" d="M15 8q4 4 0 8m3-11q7 7 0 14"/><path class="off" d="m16 9 6 6m-6 0 6-6"/></svg>
+          </button>
+          <button id="fullscreen-toggle" type="button" class="icon-btn" aria-label="Full screen" title="Full screen">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path class="on" d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/><path class="off" d="M10 4v6H4m16 0h-6V4m0 16v-6h6M4 14h6v6"/></svg>
+          </button>
         </div>
       </header>
-
-      <div class="menu__grid">
-        <div class="menu__hero">
-          <p class="eyebrow mono"><span>01</span> TACTICAL BREACH SIMULATION</p>
-          <h1 id="game-title" class="hero-title">
-            <span class="hero-title__project">PROJECT:</span>
-            <span class="hero-title__name">PHANTOM</span>
-          </h1>
-          <div class="hero-rule"><span></span><i></i></div>
-          <p class="hero-copy" id="hero-copy">
-            Six hours ago SITE-09 stopped answering. Eight autonomous sentinels hold the command deck,
-            and the CROWN archive is still inside. Breach the blacksite, recover the key, and reach the
-            service lift before Command seals it.
-          </p>
-
-          <div class="menu__actions">
-            <button id="start-button" class="btn btn--primary" type="button">
-              <span class="btn__index mono">01</span>
-              <span class="btn__label">START MISSION</span>
-              <span class="btn__icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
-              </span>
-            </button>
-            <button class="btn btn--ghost" type="button" data-open="operations-modal">
-              <span class="btn__label">MISSION INDEX</span>
-            </button>
-            <button class="btn btn--ghost" type="button" data-open="controls-modal">
-              <span class="btn__label">CONTROLS</span>
-            </button>
-            <button class="btn btn--ghost" type="button" data-open="settings-modal">
-              <span class="btn__label">SETTINGS</span>
-            </button>
-          </div>
-
-          <div class="menu__active-op mono">
-            <span class="status-dot"></span>
-            <span>ACTIVE OPERATION</span>
-            <b id="active-mission">01 / BLACKOUT PROTOCOL</b>
-            <span class="menu__active-op-readout" id="active-readout">CLOSE–MID // VERTICAL CORE</span>
-          </div>
-
-          <div class="menu__requirements mono">
-            <span>MOUSE + KEYBOARD</span>
-            <span>HEADPHONES RECOMMENDED</span>
-            <span id="best-time">BEST TIME —:—</span>
-          </div>
-        </div>
-
-        <aside class="dossier" aria-label="Mission dossier">
-          <div class="dossier__head">
-            <span class="mono">MISSION DOSSIER</span>
-            <span class="dossier__stamp mono">CLASSIFIED</span>
-          </div>
-          <div class="dossier__body">
-            <div class="dossier__index mono" id="dossier-index">OP / BLACKOUT-09</div>
-            <h2 id="dossier-title">BLACKOUT<br />PROTOCOL</h2>
-            <p id="dossier-copy">
-              An unregistered research cell beneath the Kestrel industrial complex.
-              The last transmission is countersigned by a scientist Command says is dead.
-            </p>
-            <dl class="dossier__facts">
-              <div><dt>OBJECTIVE</dt><dd id="dossier-objective">RECOVER CROWN KEY</dd></div>
-              <div><dt>HOSTILES</dt><dd class="mono" id="dossier-hostiles">08 // ACTIVE</dd></div>
-              <div><dt>THREAT</dt><dd class="danger" id="dossier-threat">CRITICAL</dd></div>
-              <div><dt>EXFIL</dt><dd id="dossier-exfil">MANUAL // SERVICE LIFT</dd></div>
-            </dl>
-            <div class="dossier__diagram" aria-hidden="true">
-              <svg viewBox="0 0 420 140" fill="none">
-                <path id="diagram-main" d="M8 110h84V36h62v74h58V56h80v54h56V22h64v88" stroke="currentColor" stroke-opacity=".3"/>
-                <path id="diagram-accent" d="M8 110h84V36h62v74h58V56h80v54h56V22h64v88" stroke="#6be7ff" stroke-opacity=".65" stroke-dasharray="5 7"/>
-                <circle cx="210" cy="70" r="4" fill="#6be7ff"/>
-                <circle cx="210" cy="70" r="13" stroke="#6be7ff" stroke-opacity=".35"/>
-                <circle cx="210" cy="70" r="25" stroke="#6be7ff" stroke-opacity=".12"/>
-                <path d="M20 128h60M80 123v10M340 128h60M340 123v10" stroke="currentColor" stroke-opacity=".35"/>
-                <text id="diagram-label" x="12" y="16" fill="currentColor" fill-opacity=".45" font-size="9" font-family="monospace">SUBLEVEL 04 // GRID 09</text>
-                <text id="diagram-scale" x="316" y="136" fill="currentColor" fill-opacity=".45" font-size="9" font-family="monospace">SCALE 1:400</text>
-              </svg>
-            </div>
-          </div>
-          <div class="dossier__foot mono">
-            <span><i class="status-dot status-dot--danger"></i>THREAT SIGNAL DETECTED</span>
-            <span id="dossier-coords">09° 14' 22" N</span>
-          </div>
-        </aside>
+      <div class="menu__main">
+        <h1 id="game-title" aria-label="PROJECT: PHANTOM">
+          <span class="project">PROJECT<span>:</span></span>
+          <svg class="wordmark" viewBox="0 0 730 92" fill="currentColor" fill-rule="evenodd" aria-hidden="true">
+            <path d="M0 92V0h78l12 12v40L78 64H25v28Zm25-49h40V21H25Z"/>
+            <path d="M100 0h25v35h40V0h25v92h-25V57h-40v35h-25Z"/>
+            <path d="M197 92 236 0h33l39 92h-27l-7-17h-44l-7 17zm41-37h28l-14-34Z"/>
+            <path d="M315 92V0h25l45 54V0h24v92h-25l-45-54v54Z"/>
+            <path d="M419 0h86v22h-30v70h-25V22h-31Z"/>
+            <path d="M514 13 527 0h66l13 13v66l-13 13h-66l-13-13Zm25 57h42V22h-42Z"/>
+            <path d="M618 92V0h26l30 45 30-45h26v92h-24V37l-28 41h-8l-28-41v55Z"/>
+          </svg>
+        </h1>
+        <nav class="menu__actions" aria-label="Main menu">
+          <button id="start-button" class="btn btn--primary" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 4 8 8-8 8m8-16 8 8-8 8" stroke-width="3"/></svg>
+            Deploy <kbd>Enter</kbd>
+          </button>
+          <button class="btn" type="button" data-open="operations-modal">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15m6 3V6"/></svg>
+            Operations
+          </button>
+          <button class="btn" type="button" data-open="controls-modal">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 5h22v14H1ZM4 9h2m2 0h2m2 0h2m2 0h3M4 12h2m2 0h2m2 0h2m2 0h3M7 15h10"/></svg>
+            Controls
+          </button>
+          <button class="btn" type="button" data-open="settings-modal">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h10m4 0h6M2 12h4m4 0h12M2 19h12m4 0h4"/><circle cx="14" cy="5" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="19" r="2"/></svg>
+            Settings
+          </button>
+        </nav>
       </div>
-
-      <footer class="menu__foot">
-        <span class="mono">© 2087 PHANTOM DIVISION — INTERNAL SIMULATION</span>
-        <span class="menu__foot-center mono"><span class="pulse-line"></span>NEURAL LINK READY</span>
-        <a class="mono menu__exit" href="../../projects.html">EXIT TO INDEX <span aria-hidden="true">↗</span></a>
+      <div class="deployment">
+        <button type="button" class="deployment__info" data-open="operations-modal">
+          <span class="mono" id="menu-location"></span>
+          <strong id="active-mission" aria-live="polite"></strong>
+          <span id="mission-steps" aria-hidden="true"></span>
+        </button>
+        <div class="deployment__arrows">
+          <button type="button" class="icon-btn" data-step="-1" aria-label="Previous operation">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+          </button>
+          <button type="button" class="icon-btn" data-step="1" aria-label="Next operation">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+          </button>
+        </div>
+      </div>
+      <footer class="menu__foot mono">
+        <a class="menu__exit" href="../../projects.html">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6m-1-8h12m-5 5 5-5-5-5"/></svg>Exit to portfolio
+        </a>
+        <span>v1.5.0</span>
       </footer>
     </section>
 
@@ -347,19 +286,17 @@
     <section id="pause" class="overlay overlay--pause" aria-labelledby="pause-title" hidden>
       <div class="overlay__scrim"></div>
       <div class="panel pause-panel" role="dialog" aria-modal="true" aria-labelledby="pause-title">
-        <div class="panel__eyebrow mono"><span class="status-dot status-dot--amber"></span>SIMULATION SUSPENDED</div>
-        <h2 id="pause-title" class="panel__title">PAUSED<span>//</span></h2>
-        <p class="panel__copy">Tactical feed is frozen. Hostile AI and mission timers are offline.</p>
+        <h2 id="pause-title" class="panel__title">Paused</h2>
         <div class="pause-panel__mission">
           <span class="pause-panel__objective-label mono">PRIMARY OBJECTIVE</span>
           <div class="pause-panel__objective-row">
             <b id="pause-objective">RECOVER CROWN KEY</b>
             <span id="pause-objective-status" class="objective-status mono" data-state="pending">PENDING</span>
           </div>
-          <span id="pause-objective-hint" class="pause-panel__objective-hint mono">KILLS DO NOT END THE MISSION</span>
+          <span id="pause-objective-hint" class="pause-panel__objective-hint mono"></span>
         </div>
         <div class="pause-panel__stats mono">
-          <div><span>TIME TO EXFIL</span><b id="pause-time">12:00.0</b></div>
+          <div><span>TIME LEFT</span><b id="pause-time">11:00.0</b></div>
           <div><span>HOSTILES</span><b id="pause-remaining">08</b></div>
           <div><span>KILLS</span><b id="pause-kills">00</b></div>
         </div>
@@ -385,13 +322,12 @@
         </div>
 
         <div class="panel__actions">
-          <button id="resume-button" class="btn btn--primary" type="button"><span class="btn__label">RESUME MISSION</span><span class="btn__icon">→</span></button>
+          <button id="resume-button" class="btn btn--primary" type="button"><span class="btn__label">RESUME</span><span class="btn__icon">→</span></button>
           <button id="pause-settings" class="btn btn--ghost" type="button"><span class="btn__label">SETTINGS</span></button>
-          <button id="pause-controls" class="btn btn--ghost" type="button"><span class="btn__label">FIELD MANUAL</span></button>
+          <button id="pause-controls" class="btn btn--ghost" type="button"><span class="btn__label">CONTROLS</span></button>
           <button id="pause-restart" class="btn btn--ghost" type="button"><span class="btn__label">RESTART</span></button>
-          <button id="pause-quit" class="btn btn--ghost btn--danger" type="button"><span class="btn__label">ABORT TO MENU</span></button>
+          <button id="pause-quit" class="btn btn--ghost btn--danger" type="button"><span class="btn__label">MAIN MENU</span></button>
         </div>
-        <div class="panel__hint mono">PRESS <kbd>ENTER</kbd> OR CLICK RESUME TO RE-ENTER</div>
       </div>
     </section>
 
@@ -399,9 +335,9 @@
     <section id="end-screen" class="overlay overlay--end" aria-labelledby="end-title" hidden>
       <div class="overlay__scrim"></div>
       <div class="end-wrap" role="dialog" aria-modal="true" aria-labelledby="end-title">
-        <div class="end-kicker mono" id="end-kicker">OPERATION COMPLETE</div>
+        <div class="end-kicker mono" id="end-kicker"></div>
         <h2 id="end-title" class="end-title">MISSION<br /><span id="end-title-accent">COMPLETE</span></h2>
-        <p class="end-copy" id="end-copy">All hostile signals neutralized. Site-09 is dark again.</p>
+        <p class="end-copy" id="end-copy"></p>
         <p class="end-debrief" id="end-debrief"></p>
 
         <div class="end-grade">
@@ -427,7 +363,6 @@
           <button id="end-restart" class="btn btn--primary" type="button"><span class="btn__label">REDEPLOY</span><span class="btn__icon">↻</span></button>
           <button id="end-menu" class="btn btn--ghost" type="button"><span class="btn__label">RETURN TO MENU</span></button>
         </div>
-        <p class="end-hint mono">PRESS <kbd>R</kbd> TO REDEPLOY</p>
       </div>
     </section>
 
@@ -437,7 +372,6 @@
       <div class="modal__panel modal__panel--operations" role="dialog" aria-modal="true" aria-labelledby="operations-title">
         <div class="modal__head">
           <div>
-            <span class="mono modal__kicker">CAMPAIGN INDEX / 01</span>
             <h2 id="operations-title">OPERATIONS</h2>
           </div>
           <button class="icon-btn" type="button" data-close aria-label="Close mission index">
@@ -445,18 +379,23 @@
           </button>
         </div>
         <div class="operations-body">
-          <p class="operations-copy">
-            Eight blacksite operations. Select an entry to load its tactical feed; every operation is playable
-            from the same loadout and returns to this index after debrief.
-          </p>
-          <div class="operations-brief">
-            <div class="operations-brief__head mono">
-              <span>ACTIVE BRIEFING</span>
-              <span id="operations-brief-speaker">CDR. VOSS // MISSION COMMAND</span>
-            </div>
-            <p id="operations-brief-text">Awaiting operation selection.</p>
-          </div>
           <div id="operations-grid" class="operations-grid" aria-label="Select operation"></div>
+          <div class="operations-brief">
+            <span id="operations-site" class="mono"></span>
+            <h3 id="operations-name"></h3>
+            <svg viewBox="0 0 420 140" fill="none" aria-hidden="true">
+              <path id="diagram-main" stroke="currentColor" stroke-width="2"/>
+              <path id="diagram-accent" stroke="var(--accent)" stroke-width="3" stroke-dasharray="6 4"/>
+            </svg>
+            <p id="operations-brief-text"></p>
+            <dl>
+              <div><dt>Objective</dt><dd id="dossier-objective"></dd></div>
+              <div><dt>Extraction</dt><dd id="dossier-exfil"></dd></div>
+              <div><dt>Hostiles</dt><dd id="dossier-hostiles"></dd></div>
+              <div><dt>Time limit</dt><dd id="dossier-time"></dd></div>
+              <div><dt>Best time</dt><dd id="best-time"></dd></div>
+            </dl>
+          </div>
         </div>
         <div class="modal__foot">
           <span class="mono" id="operations-status">08 OPERATIONS // 00 CLEARED</span>
@@ -470,58 +409,44 @@
       <div class="modal__scrim" data-close></div>
       <div class="modal__panel modal__panel--controls" role="dialog" aria-modal="true" aria-labelledby="controls-title">
         <div class="modal__head">
-          <div>
-            <span class="mono modal__kicker">FIELD MANUAL / 02</span>
-            <h2 id="controls-title">CONTROLS</h2>
-          </div>
+          <h2 id="controls-title">Controls</h2>
           <button class="icon-btn" type="button" data-close aria-label="Close controls">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
           </button>
         </div>
-        <div class="controls-grid">
-          <div class="controls-col">
-            <h3 class="mono">MOVEMENT</h3>
-            <div class="control-row"><span>Move</span><span class="keys"><kbd data-bind="forward">W</kbd><kbd data-bind="left">A</kbd><kbd data-bind="back">S</kbd><kbd data-bind="right">D</kbd></span></div>
-            <div class="control-row"><span>Sprint (<span data-mode-label="sprint">HOLD</span>)</span><span class="keys"><kbd data-bind="sprint">SHIFT</kbd></span></div>
-            <div class="control-row"><span>Jump</span><span class="keys"><kbd data-bind="jump">SPACE</kbd></span></div>
-            <div class="control-row"><span>Look / Aim</span><span class="keys"><kbd>MOUSE</kbd></span></div>
+        <div class="manual-body">
+          <div class="controls-grid">
+            <section class="controls-col">
+              <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M8 6l4-4 4 4m-8 12 4 4 4-4M6 8l-4 4 4 4m12-8 4 4-4 4"/></svg>Movement</h3>
+              <div class="control-row"><span>Move</span><span class="keys"><kbd data-bind="forward">W</kbd><kbd data-bind="left">A</kbd><kbd data-bind="back">S</kbd><kbd data-bind="right">D</kbd></span></div>
+              <div class="control-row"><span>Sprint <small data-mode-label="sprint">Hold</small></span><span class="keys"><kbd data-bind="sprint">Shift</kbd></span></div>
+              <div class="control-row"><span>Jump</span><span class="keys"><kbd data-bind="jump">Space</kbd></span></div>
+              <div class="control-row"><span>Look</span><span class="keys"><kbd>Mouse</kbd></span></div>
+            </section>
+            <section class="controls-col">
+              <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1v7m0 8v7M1 12h7m8 0h7M12 4a8 8 0 1 0 .01 0"/></svg>Combat</h3>
+              <div class="control-row"><span>Fire</span><span class="keys"><kbd>LMB</kbd></span></div>
+              <div class="control-row"><span>Aim <small data-mode-label="ads">Hold</small></span><span class="keys"><kbd>RMB</kbd></span></div>
+              <div class="control-row"><span>Reload</span><span class="keys"><kbd data-bind="reload">R</kbd></span></div>
+              <div class="control-row"><span>Switch weapon</span><span class="keys"><kbd data-bind="weapon1">1</kbd><kbd data-bind="weapon2">2</kbd><kbd data-bind="swap">Q</kbd><kbd>Wheel</kbd></span></div>
+            </section>
+            <section class="controls-col">
+              <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 5v10l-9 5-9-5V7l9-5Zm-4 10 3 3 5-6"/></svg>Mission</h3>
+              <div class="control-row"><span>Interact</span><span class="keys"><kbd data-bind="interact">F</kbd></span></div>
+              <div class="control-row"><span>Briefing</span><span class="keys"><kbd data-bind="briefing">H</kbd></span></div>
+              <div class="control-row"><span>Pause</span><span class="keys"><kbd>Esc</kbd></span></div>
+              <div class="control-row"><span>Redeploy</span><span class="keys"><kbd data-bind="reload">R</kbd></span></div>
+            </section>
           </div>
-          <div class="controls-col">
-            <h3 class="mono">COMBAT</h3>
-            <div class="control-row"><span>Fire</span><span class="keys"><kbd>LMB</kbd></span></div>
-            <div class="control-row"><span>Aim down sights (<span data-mode-label="ads">HOLD</span>)</span><span class="keys"><kbd>RMB</kbd></span></div>
-            <div class="control-row"><span>Reload</span><span class="keys"><kbd data-bind="reload">R</kbd></span></div>
-            <div class="control-row"><span>Switch weapon</span><span class="keys"><kbd data-bind="weapon1">1</kbd><kbd data-bind="weapon2">2</kbd><kbd data-bind="swap">Q</kbd><kbd>SCROLL</kbd></span></div>
-          </div>
-          <div class="controls-col">
-            <h3 class="mono">SYSTEM</h3>
-            <div class="control-row"><span>Pause / release cursor</span><span class="keys"><kbd>ESC</kbd></span></div>
-            <div class="control-row"><span>Interact / objective / collect</span><span class="keys"><kbd data-bind="interact">F</kbd></span></div>
-            <div class="control-row"><span>Field briefing</span><span class="keys"><kbd data-bind="briefing">H</kbd></span></div>
-            <div class="control-row"><span>Redeploy after mission</span><span class="keys"><kbd data-bind="reload">R</kbd></span></div>
-          </div>
-        </div>
-        <div class="manual-rules">
-          <div class="manual-rule">
-            <span class="mono">01 / SAFE ZONE</span>
-            <p>The exfil clock is frozen until you physically leave the marked insertion bay. Re-entering cannot pause or reset it.</p>
-          </div>
-          <div class="manual-rule">
-            <span class="mono">02 / ONE WINDOW</span>
-            <p>Securing the primary objective opens extraction but does not reset the clock. Whatever time remains is the time you get.</p>
-          </div>
-          <div class="manual-rule">
-            <span class="mono">03 / EXFIL</span>
-            <p>Killing every hostile never wins. Stand on the physical extraction pad before the timer reaches 00:00.</p>
-          </div>
-          <div class="manual-rule">
-            <span class="mono">04 / INTERACTION</span>
-            <p>Prompts only appear in range, facing the target, on the correct floor, with an unobstructed line of sight.</p>
-          </div>
+          <ol class="manual-rules">
+            <li><b>Deploy</b><p>Leaving the safe zone starts the countdown.</p></li>
+            <li><b>Secure</b><p>Face the objective at close range and press <kbd data-bind="interact">F</kbd>.</p></li>
+            <li><b>Extract</b><p>Reach the extraction pad before time runs out.</p></li>
+          </ol>
         </div>
         <div class="modal__foot">
-          <span class="mono">RECOMMENDED: WIRED MOUSE, SOUND ON</span>
-          <button class="btn btn--small btn--primary" type="button" data-close><span class="btn__label">CLOSE</span></button>
+          <span class="manual-note">Remap keys in Settings</span>
+          <button class="btn btn--small btn--primary" type="button" data-close>Close</button>
         </div>
       </div>
     </div>
@@ -531,221 +456,121 @@
       <div class="modal__scrim" data-close></div>
       <div class="modal__panel modal__panel--settings" role="dialog" aria-modal="true" aria-labelledby="settings-title">
         <div class="modal__head">
-          <div>
-            <span class="mono modal__kicker">SYSTEM CONFIG / 03</span>
-            <h2 id="settings-title">SETTINGS</h2>
-          </div>
+          <h2 id="settings-title">Settings</h2>
           <button class="icon-btn" type="button" data-close aria-label="Close settings">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
           </button>
         </div>
-
+        <div class="settings-tabs" role="tablist" aria-label="Settings categories">
+          <button type="button" role="tab" id="tab-gameplay" aria-controls="options-gameplay" aria-selected="true">Gameplay</button>
+          <button type="button" role="tab" id="tab-audio" aria-controls="options-audio" aria-selected="false" tabindex="-1">Audio</button>
+          <button type="button" role="tab" id="tab-display" aria-controls="options-display" aria-selected="false" tabindex="-1">Display</button>
+          <button type="button" role="tab" id="tab-keys" aria-controls="options-keys" aria-selected="false" tabindex="-1">Key bindings</button>
+        </div>
         <div class="settings-body">
-          <section class="settings-section" aria-labelledby="settings-input-heading">
-            <h3 class="mono" id="settings-input-heading">INPUT</h3>
-            <div class="settings-grid">
-              <div class="setting">
-                <div class="setting__head">
-                  <label for="sensitivity">MOUSE SENSITIVITY</label>
-                  <output id="sensitivity-value" for="sensitivity">1.00</output>
-                </div>
-                <input id="sensitivity" type="range" min="0.2" max="3" step="0.05" value="1" />
-                <p>Scales raw mouse look. Lower is slower and more precise.</p>
-              </div>
-
-              <div class="setting">
-                <div class="setting__head">
-                  <label for="fov">FIELD OF VIEW</label>
-                  <output id="fov-value" for="fov">78°</output>
-                </div>
-                <input id="fov" type="range" min="65" max="105" step="1" value="78" />
-                <p>Hip-fire camera angle. Aiming uses a fixed optical zoom.</p>
-              </div>
-
-              <div class="setting">
-                <div class="setting__head"><span>SPRINT MODE</span><span class="mono" id="sprint-mode-note">HOLD</span></div>
-                <div class="segmented" role="radiogroup" aria-label="Sprint mode">
-                  <button type="button" role="radio" data-sprint-mode="hold" aria-checked="true">HOLD</button>
-                  <button type="button" role="radio" data-sprint-mode="toggle" aria-checked="false">TOGGLE</button>
-                </div>
-                <p>Toggle keeps sprint on until you aim or press the sprint key again.</p>
-              </div>
-
-              <div class="setting">
-                <div class="setting__head"><span>AIM / ADS MODE</span><span class="mono" id="ads-mode-note">HOLD</span></div>
-                <div class="segmented" role="radiogroup" aria-label="Aim mode">
-                  <button type="button" role="radio" data-ads-mode="hold" aria-checked="true">HOLD</button>
-                  <button type="button" role="radio" data-ads-mode="toggle" aria-checked="false">TOGGLE</button>
-                </div>
-                <p>Toggle aims with one press. Sprinting cancels the toggle.</p>
-              </div>
-
-              <div class="setting setting--row setting--wide">
-                <div>
-                  <span class="setting__title">INVERT VERTICAL LOOK</span>
-                  <p>Reverse mouse pitch input.</p>
-                </div>
-                <label class="switch">
-                  <input id="invert-y" type="checkbox" />
-                  <span class="switch__track" aria-hidden="true"><span></span></span>
-                  <span class="sr-only">Invert vertical look</span>
-                </label>
+          <section id="options-gameplay" role="tabpanel" aria-labelledby="tab-gameplay">
+            <div class="option">
+              <label for="sensitivity">Mouse sensitivity</label>
+              <div class="option-range"><input id="sensitivity" type="range" min="0.2" max="3" step="0.05" value="1" /><output id="sensitivity-value" for="sensitivity">1.00</output></div>
+            </div>
+            <div class="option">
+              <label for="fov">Field of view</label>
+              <div class="option-range"><input id="fov" type="range" min="65" max="105" step="1" value="78" /><output id="fov-value" for="fov">78°</output></div>
+            </div>
+            <div class="option">
+              <span>Sprint</span>
+              <div class="segmented" role="radiogroup" aria-label="Sprint">
+                <button type="button" role="radio" data-sprint-mode="hold" aria-checked="true">Hold</button>
+                <button type="button" role="radio" data-sprint-mode="toggle" aria-checked="false">Toggle</button>
               </div>
             </div>
-          </section>
-
-          <section class="settings-section" aria-labelledby="settings-audio-heading">
-            <h3 class="mono" id="settings-audio-heading">AUDIO</h3>
-            <div class="settings-grid">
-              <div class="setting">
-                <div class="setting__head">
-                  <label for="volume">MASTER VOLUME</label>
-                  <output id="volume-value" for="volume">65%</output>
-                </div>
-                <input id="volume" type="range" min="0" max="1" step="0.01" value="0.65" />
-                <p>Final output level for every bus.</p>
-              </div>
-
-              <div class="setting">
-                <div class="setting__head">
-                  <label for="sfx-volume">WEAPONS &amp; IMPACTS</label>
-                  <output id="sfx-volume-value" for="sfx-volume">90%</output>
-                </div>
-                <input id="sfx-volume" type="range" min="0" max="1" step="0.01" value="0.9" />
-                <p>Shots, impacts, footsteps, hostile fire and stings.</p>
-              </div>
-
-              <div class="setting">
-                <div class="setting__head">
-                  <label for="ui-volume">INTERFACE</label>
-                  <output id="ui-volume-value" for="ui-volume">80%</output>
-                </div>
-                <input id="ui-volume" type="range" min="0" max="1" step="0.01" value="0.8" />
-                <p>Menu clicks, hovers and confirmations only.</p>
-              </div>
-
-              <div class="setting">
-                <div class="setting__head">
-                  <label for="ambience-volume">AMBIENCE</label>
-                  <output id="ambience-volume-value" for="ambience-volume">85%</output>
-                </div>
-                <input id="ambience-volume" type="range" min="0" max="1" step="0.01" value="0.85" />
-                <p>Facility hum, ventilation and alarm bed.</p>
-              </div>
-
-              <div class="setting setting--wide">
-                <div class="setting__head">
-                  <label for="radio-volume">RADIO CHANNEL</label>
-                  <output id="radio-volume-value" for="radio-volume">90%</output>
-                </div>
-                <input id="radio-volume" type="range" min="0" max="1" step="0.01" value="0.9" />
-                <p>Subtitle channel tones. Independent of weapon and impact audio.</p>
+            <div class="option">
+              <span>Aim</span>
+              <div class="segmented" role="radiogroup" aria-label="Aim">
+                <button type="button" role="radio" data-ads-mode="hold" aria-checked="true">Hold</button>
+                <button type="button" role="radio" data-ads-mode="toggle" aria-checked="false">Toggle</button>
               </div>
             </div>
+            <label class="option" for="invert-y">
+              Invert vertical look
+              <input id="invert-y" type="checkbox" role="switch" />
+            </label>
+            <label class="option" for="tutorial-hints">
+              First mission briefing
+              <input id="tutorial-hints" type="checkbox" role="switch" checked />
+            </label>
           </section>
-
-          <section class="settings-section" aria-labelledby="settings-access-heading">
-            <h3 class="mono" id="settings-access-heading">ACCESSIBILITY</h3>
-            <div class="settings-grid">
-              <div class="setting setting--row">
-                <div>
-                  <span class="setting__title">REDUCED MOTION</span>
-                  <p>Reduces weapon sway, HUD transitions and banner movement.</p>
-                </div>
-                <label class="switch">
-                  <input id="reduced-motion" type="checkbox" />
-                  <span class="switch__track" aria-hidden="true"><span></span></span>
-                  <span class="sr-only">Reduce motion</span>
-                </label>
-              </div>
-
-              <div class="setting setting--row">
-                <div>
-                  <span class="setting__title">HIGH CONTRAST HUD</span>
-                  <p>Solid backplates, brighter text and thicker HUD lines.</p>
-                </div>
-                <label class="switch">
-                  <input id="high-contrast" type="checkbox" />
-                  <span class="switch__track" aria-hidden="true"><span></span></span>
-                  <span class="sr-only">High contrast HUD</span>
-                </label>
-              </div>
-
-              <div class="setting setting--row">
-                <div>
-                  <span class="setting__title">SHOW RADIO TEXT</span>
-                  <p>Show dialogue text. The pause radio log keeps every line regardless.</p>
-                </div>
-                <label class="switch">
-                  <input id="subtitles" type="checkbox" checked />
-                  <span class="switch__track" aria-hidden="true"><span></span></span>
-                  <span class="sr-only">Show radio subtitles</span>
-                </label>
-              </div>
-
-              <div class="setting">
-                <div class="setting__head"><span>SUBTITLE SIZE</span><span class="mono" id="subtitle-size-note">STANDARD</span></div>
-                <div class="segmented" role="radiogroup" aria-label="Subtitle size">
-                  <button type="button" role="radio" data-subtitle-size="standard" aria-checked="true">STANDARD</button>
-                  <button type="button" role="radio" data-subtitle-size="large" aria-checked="false">LARGE</button>
-                </div>
-                <p class="subtitle-preview" id="subtitle-preview"><b>KITE</b> Clock is running. Reach the pad before it closes.</p>
-              </div>
-
-              <div class="setting setting--wide">
-                <div class="setting__head"><span>COLOR VISION PALETTE</span><span class="mono" id="colorblind-note">DEFAULT</span></div>
-                <div class="segmented segmented--wrap" role="radiogroup" aria-label="Color vision palette">
-                  <button type="button" role="radio" data-colorblind="off" aria-checked="true">DEFAULT</button>
-                  <button type="button" role="radio" data-colorblind="deuteranopia" aria-checked="false">DEUTER</button>
-                  <button type="button" role="radio" data-colorblind="protanopia" aria-checked="false">PROTAN</button>
-                  <button type="button" role="radio" data-colorblind="tritanopia" aria-checked="false">TRITAN</button>
-                </div>
-                <p>Remaps hostile, friendly and warning hues while keeping the blacksite palette. Objective, extraction and threat states are also labelled in text.</p>
-              </div>
-
-              <div class="setting setting--row setting--wide">
-                <div>
-                  <span class="setting__title">FIRST-DEPLOYMENT BRIEFING</span>
-                  <p>Auto-show the non-blocking field briefing on the next mission.</p>
-                </div>
-                <label class="switch">
-                  <input id="tutorial-hints" type="checkbox" checked />
-                  <span class="switch__track" aria-hidden="true"><span></span></span>
-                  <span class="sr-only">Show first-deployment briefing</span>
-                </label>
-              </div>
+          <section id="options-audio" role="tabpanel" aria-labelledby="tab-audio" hidden>
+            <div class="option">
+              <label for="volume">Master volume</label>
+              <div class="option-range"><input id="volume" type="range" min="0" max="1" step="0.01" value="0.65" /><output id="volume-value" for="volume">65%</output></div>
+            </div>
+            <div class="option">
+              <label for="sfx-volume">Sound effects</label>
+              <div class="option-range"><input id="sfx-volume" type="range" min="0" max="1" step="0.01" value="0.9" /><output id="sfx-volume-value" for="sfx-volume">90%</output></div>
+            </div>
+            <div class="option">
+              <label for="ui-volume">Interface</label>
+              <div class="option-range"><input id="ui-volume" type="range" min="0" max="1" step="0.01" value="0.8" /><output id="ui-volume-value" for="ui-volume">80%</output></div>
+            </div>
+            <div class="option">
+              <label for="ambience-volume">Ambience</label>
+              <div class="option-range"><input id="ambience-volume" type="range" min="0" max="1" step="0.01" value="0.85" /><output id="ambience-volume-value" for="ambience-volume">85%</output></div>
+            </div>
+            <div class="option">
+              <label for="radio-volume">Radio tones</label>
+              <div class="option-range"><input id="radio-volume" type="range" min="0" max="1" step="0.01" value="0.9" /><output id="radio-volume-value" for="radio-volume">90%</output></div>
             </div>
           </section>
-
-          <section class="settings-section" aria-labelledby="settings-render-heading">
-            <h3 class="mono" id="settings-render-heading">RENDER</h3>
-            <div class="settings-grid">
-              <div class="setting setting--wide">
-                <div class="setting__head"><span>RENDER QUALITY</span><span class="mono" id="quality-note">RECOMMENDED</span></div>
-                <div class="segmented" role="radiogroup" aria-label="Render quality">
-                  <button type="button" role="radio" data-quality="high" aria-checked="true">HIGH</button>
-                  <button type="button" role="radio" data-quality="medium" aria-checked="false">BALANCED</button>
-                  <button type="button" role="radio" data-quality="low" aria-checked="false">LOW</button>
-                </div>
-                <p>Lower quality disables bloom and reduces shadow resolution / pixel density.</p>
+          <section id="options-display" role="tabpanel" aria-labelledby="tab-display" hidden>
+            <div class="option">
+              <span>Graphics quality</span>
+              <div class="segmented" role="radiogroup" aria-label="Graphics quality">
+                <button type="button" role="radio" data-quality="high" aria-checked="true">High</button>
+                <button type="button" role="radio" data-quality="medium" aria-checked="false">Balanced</button>
+                <button type="button" role="radio" data-quality="low" aria-checked="false">Low</button>
               </div>
             </div>
+            <div class="option">
+              <span>Color vision</span>
+              <div class="segmented" role="radiogroup" aria-label="Color vision">
+                <button type="button" role="radio" data-colorblind="off" aria-checked="true">Default</button>
+                <button type="button" role="radio" data-colorblind="deuteranopia" aria-checked="false">Deuteranopia</button>
+                <button type="button" role="radio" data-colorblind="protanopia" aria-checked="false">Protanopia</button>
+                <button type="button" role="radio" data-colorblind="tritanopia" aria-checked="false">Tritanopia</button>
+              </div>
+            </div>
+            <label class="option" for="high-contrast">
+              High contrast HUD
+              <input id="high-contrast" type="checkbox" role="switch" />
+            </label>
+            <label class="option" for="reduced-motion">
+              Reduce motion
+              <input id="reduced-motion" type="checkbox" role="switch" />
+            </label>
+            <label class="option" for="subtitles">
+              Radio subtitles
+              <input id="subtitles" type="checkbox" role="switch" checked />
+            </label>
+            <div class="option">
+              <span>Subtitle size</span>
+              <div class="segmented" role="radiogroup" aria-label="Subtitle size">
+                <button type="button" role="radio" data-subtitle-size="standard" aria-checked="true">Standard</button>
+                <button type="button" role="radio" data-subtitle-size="large" aria-checked="false">Large</button>
+              </div>
+            </div>
+            <p class="subtitle-preview" id="subtitle-preview"><b>Kite</b> Move to extraction.</p>
           </section>
-
-          <section class="settings-section" aria-labelledby="settings-keys-heading">
-            <h3 class="mono" id="settings-keys-heading">KEY BINDINGS</h3>
-            <p class="settings-section__copy">Click a key, then press a new one. Press <kbd>ESC</kbd> to cancel. Assigning a key already in use swaps the two actions.</p>
+          <section id="options-keys" role="tabpanel" aria-labelledby="tab-keys" hidden>
+            <p class="bindings-note">Select a key, then press a new one. If it’s already in use, the actions swap. <kbd>Esc</kbd> cancels.</p>
             <div id="bindings-grid" class="bindings-grid" aria-label="Key bindings"></div>
-            <div class="settings-section__actions">
-              <button id="reset-bindings" class="text-btn mono" type="button">RESET BINDINGS</button>
-            </div>
+            <button id="reset-bindings" class="text-btn mono" type="button">Reset keys</button>
           </section>
         </div>
-
         <div class="modal__foot">
-          <span id="save-warning" hidden role="status">STORAGE UNAVAILABLE · THIS SESSION ONLY</span>
-          <button id="reset-settings" class="text-btn mono" type="button">RESET DEFAULTS</button>
-          <button class="btn btn--small btn--primary" type="button" data-close><span class="btn__label">APPLY &amp; CLOSE</span></button>
+          <button id="reset-settings" class="text-btn mono" type="button">Reset all settings</button>
+          <span id="save-warning" hidden role="status">Settings won’t persist after closing the game.</span>
+          <button class="btn btn--small btn--primary" type="button" data-close>Done</button>
         </div>
       </div>
     </div>
@@ -753,30 +578,22 @@
     <!-- ================= MOBILE / UNSUPPORTED ================= -->
     <section id="mobile-notice" class="mobile-notice" hidden>
       <div class="mobile-notice__inner">
-        <span class="mono mobile-notice__kicker">PLATFORM CHECK / FAILED</span>
-        <h2>DESKTOP<br /><span>REQUIRED</span></h2>
-        <p>
-          PROJECT: PHANTOM uses pointer-lock mouse aiming, WASD movement and simultaneous combat input.
-          A touchscreen cannot represent that control scheme reliably, so the simulation is intentionally
-          disabled on this device rather than pretending to support it.
-        </p>
-        <div class="mobile-notice__specs mono">
-          <span>INPUT: KEYBOARD + MOUSE</span>
-          <span>DISPLAY: 1024PX MINIMUM</span>
-          <span>ENGINE: WEBGL 2</span>
-        </div>
-        <p class="mobile-notice__hint">Open this page on a desktop computer with Chrome or Edge to deploy.</p>
+        <svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><path d="M0 30 17 2h10L10 30zm15 0L32 2h10L25 30zm15 0 9-15 6 15z"/></svg>
+        <span class="mono mobile-notice__kicker">PROJECT: PHANTOM</span>
+        <h2>Desktop required</h2>
+        <p>Play on a computer with a keyboard, mouse and WebGL 2 support.</p>
+        <a class="btn btn--primary menu__exit" href="../../projects.html">Back to projects</a>
       </div>
     </section>
 
     <!-- ================= BOOT ================= -->
     <div id="boot" class="boot" aria-live="polite">
       <div class="boot__mark" aria-hidden="true">
-        <svg viewBox="0 0 64 64" fill="none"><path d="M14 52V12h20c13 0 21 6.7 21 20s-8 20-21 20H14Zm12-10h7.5C41 42 45.8 39.4 45.8 32S41 22 33.5 22H26v20Z" fill="currentColor"/></svg>
+        <svg viewBox="0 0 48 36" fill="currentColor" aria-hidden="true"><path d="M0 30 17 2h10L10 30zm15 0L32 2h10L25 30zm15 0 9-15 6 15z"/></svg>
       </div>
       <div class="boot__label mono">PROJECT: PHANTOM</div>
       <div class="boot__bar"><span></span></div>
-      <div class="boot__status mono" id="boot-status">INITIALIZING RENDER PIPELINE</div>
+      <div class="boot__status mono" id="boot-status">Loading</div>
     </div>
 
     <div id="webgl-error" class="fatal" hidden>

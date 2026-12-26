@@ -1,6 +1,6 @@
 import { clamp, formatTime } from '../utils/math.js';
 import { DEFAULT_LEVEL_ID, LEVELS, getLevel, getNextLevel } from '../levels/catalog.js';
-import { getNarrative, getSpeaker } from '../campaign/narrative.js';
+import { setupOptions } from './Options.js';
 import {
   BINDING_ACTIONS,
   formatBinding,
@@ -111,7 +111,6 @@ export class UI {
       exfilGuideState: $('exfil-guide-state'),
       tutorial: $('tutorial'),
       tutorialKey: $('tutorial-key'),
-      tutorialKey2: $('tutorial-key-2'),
       lockPrompt: $('lock-prompt'),
       lockPromptText: $('lock-prompt-text'),
       healthValue: $('health-value'),
@@ -182,25 +181,21 @@ export class UI {
       endNext: $('end-next'),
       bestTime: $('best-time'),
       menuLocation: $('menu-location'),
-      heroCopy: $('hero-copy'),
       activeMission: $('active-mission'),
-      activeReadout: $('active-readout'),
-      dossierIndex: $('dossier-index'),
-      dossierTitle: $('dossier-title'),
-      dossierCopy: $('dossier-copy'),
       dossierObjective: $('dossier-objective'),
       dossierHostiles: $('dossier-hostiles'),
-      dossierThreat: $('dossier-threat'),
       dossierExfil: $('dossier-exfil'),
-      dossierCoords: $('dossier-coords'),
       diagramMain: $('diagram-main'),
       diagramAccent: $('diagram-accent'),
-      diagramLabel: $('diagram-label'),
-      diagramScale: $('diagram-scale'),
+      operationsSite: $('operations-site'),
+      operationsName: $('operations-name'),
+      dossierTime: $('dossier-time'),
+      steps: $('mission-steps'),
+      sound: $('sound-toggle'),
+      fullscreen: $('fullscreen-toggle'),
       operationsGrid: $('operations-grid'),
       operationsStatus: $('operations-status'),
       operationsBrief: $('operations-brief-text'),
-      operationsBriefSpeaker: $('operations-brief-speaker'),
       sensitivity: $('sensitivity'),
       sensitivityValue: $('sensitivity-value'),
       fov: $('fov'),
@@ -221,17 +216,12 @@ export class UI {
       subtitles: $('subtitles'),
       tutorialHints: $('tutorial-hints'),
       subtitlePreview: $('subtitle-preview'),
-      subtitleSizeNote: $('subtitle-size-note'),
-      colorblindNote: $('colorblind-note'),
-      sprintModeNote: $('sprint-mode-note'),
-      adsModeNote: $('ads-mode-note'),
       subtitleSizeButtons: Array.from(document.querySelectorAll('[data-subtitle-size]')),
       colorblindButtons: Array.from(document.querySelectorAll('[data-colorblind]')),
       sprintModeButtons: Array.from(document.querySelectorAll('[data-sprint-mode]')),
       adsModeButtons: Array.from(document.querySelectorAll('[data-ads-mode]')),
       bindingsGrid: $('bindings-grid'),
       resetBindings: $('reset-bindings'),
-      qualityNote: $('quality-note'),
       qualityButtons: Array.from(document.querySelectorAll('[data-quality]')),
       startButton: $('start-button'),
       resetSettings: $('reset-settings'),
@@ -261,7 +251,7 @@ export class UI {
       card.type = 'button';
       card.className = 'operation-card';
       card.dataset.level = level.id;
-      card.style.setProperty('--op-accent', level.accent);
+      this.el.steps.appendChild(document.createElement('i'));
       card.setAttribute('aria-pressed', 'false');
 
       const index = document.createElement('span');
@@ -270,20 +260,20 @@ export class UI {
 
       const body = document.createElement('span');
       body.className = 'operation-card__body';
-      const meta = document.createElement('span');
-      meta.className = 'operation-card__meta mono';
-      meta.textContent = `${level.code.replace('OP / ', '')} // ${level.biome}`;
       const name = document.createElement('strong');
       name.className = 'operation-card__name';
       name.textContent = level.name;
-      const readout = document.createElement('span');
-      readout.className = 'operation-card__readout mono';
-      readout.textContent = `${level.readout} // ${String(level.hostiles).padStart(2, '0')} HOSTILES`;
-      body.append(meta, name, readout);
+      const meta = document.createElement('span');
+      meta.className = 'operation-card__meta mono';
+      meta.textContent = level.locationShort;
+      body.append(name, meta);
+      card.addEventListener('focus', () => this._previewOperation(level));
+      card.addEventListener('pointermove', () => {
+        if (this.previewId !== level.id) this._previewOperation(level);
+      });
 
       const state = document.createElement('span');
       state.className = 'operation-card__state mono';
-      state.textContent = 'READY';
 
       card.append(index, body, state);
       card.setAttribute('aria-label', `${level.index}. ${level.name}, ${level.location}, ${level.hostiles} hostiles, threat ${level.threat}`);
@@ -327,6 +317,44 @@ export class UI {
   _bind() {
     const click = this._click.bind(this);
 
+    setupOptions(() => this._cancelBindingCapture());
+    const actions = Array.from(this.el.menu.querySelectorAll('.menu__actions button'));
+    window.addEventListener('keydown', (event) => {
+      if (event.defaultPrevented || this.modal || this.el.menu.hidden || event.altKey || event.ctrlKey || event.metaKey) return;
+      const delta = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      if (!delta) return;
+      event.preventDefault();
+      const index = actions.indexOf(document.activeElement);
+      const start = delta > 0 ? 0 : actions.length - 1;
+      actions[index < 0 ? start : (index + delta + actions.length) % actions.length].focus();
+    });
+    for (const arrow of document.querySelectorAll('[data-step]')) {
+      arrow.addEventListener('click', () => {
+        click();
+        const next = (this.level.order - 1 + Number(arrow.dataset.step) + LEVELS.length) % LEVELS.length;
+        this.callbacks.onLevelSelect?.(LEVELS[next].id);
+      });
+    }
+    this.el.sound.addEventListener('click', () => {
+      const volume = this.settings.get('volume');
+      if (volume > 0) this.lastVolume = volume;
+      this.el.volume.value = volume > 0 ? 0 : this.lastVolume || 0.65;
+      this.el.volume.dispatchEvent(new Event('input'));
+    });
+    const fullscreen = this.el.fullscreen;
+    fullscreen.hidden = !document.fullscreenEnabled;
+    fullscreen.addEventListener('click', async () => {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+      } catch {
+        fullscreen.hidden = true;
+      }
+    });
+    document.addEventListener('fullscreenchange', () => {
+      this._toggleIcon(fullscreen, !!document.fullscreenElement, 'Full screen', 'Exit full screen');
+    });
+
     this.el.startButton?.addEventListener('click', () => {
       click();
       if (this.callbacks.onStart) this.callbacks.onStart();
@@ -367,7 +395,23 @@ export class UI {
       if (this.callbacks.onNext) this.callbacks.onNext();
     });
 
-    this.el.operationsGrid?.addEventListener('click', (event) => {
+    const grid = this.el.operationsGrid;
+    grid.addEventListener('pointerleave', () => {
+      const focused = grid.querySelector('.operation-card:focus-visible');
+      this._previewOperation(focused ? getLevel(focused.dataset.level) : this.level);
+    });
+    grid.addEventListener('focusout', (event) => {
+      if (!grid.contains(event.relatedTarget)) this._previewOperation(this.level);
+    });
+    grid.addEventListener('keydown', (event) => {
+      const delta = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      if (!delta) return;
+      event.preventDefault();
+      const current = getLevel(event.target.dataset.level);
+      const next = LEVELS[(current.order - 1 + delta + LEVELS.length) % LEVELS.length];
+      this.operationCards.get(next.id).card.focus();
+    });
+    grid.addEventListener('click', (event) => {
       const card = event.target.closest('[data-level]');
       if (!card) return;
       const level = getLevel(card.dataset.level);
@@ -409,6 +453,7 @@ export class UI {
       const value = Number(event.target.value);
       this.settings.set('volume', value);
       this._updateSlider(this.el.volume, this.el.volumeValue, `${Math.round(value * 100)}%`, value, 0, 1);
+      this._toggleIcon(this.el.sound, value === 0, 'Mute audio', 'Unmute audio');
       this.audio.setVolume(value);
       this._emitSetting('volume', value);
     });
@@ -645,16 +690,6 @@ export class UI {
     for (const button of this.el.colorblindButtons) {
       button.setAttribute('aria-checked', String(button.dataset.colorblind === s.get('colorblind')));
     }
-    const colorLabels = {
-      off: 'DEFAULT',
-      deuteranopia: 'DEUTERANOPIA',
-      protanopia: 'PROTANOPIA',
-      tritanopia: 'TRITANOPIA',
-    };
-    if (this.el.colorblindNote) this.el.colorblindNote.textContent = colorLabels[s.get('colorblind')];
-    if (this.el.subtitleSizeNote) {
-      this.el.subtitleSizeNote.textContent = s.get('subtitleSize') === 'large' ? 'LARGE' : 'STANDARD';
-    }
     if (this.el.subtitlePreview) {
       this.el.subtitlePreview.hidden = !s.get('subtitles');
     }
@@ -669,8 +704,6 @@ export class UI {
     for (const button of this.el.adsModeButtons) {
       button.setAttribute('aria-checked', String(button.dataset.adsMode === ads));
     }
-    if (this.el.sprintModeNote) this.el.sprintModeNote.textContent = sprint.toUpperCase();
-    if (this.el.adsModeNote) this.el.adsModeNote.textContent = ads.toUpperCase();
     for (const label of document.querySelectorAll('[data-mode-label]')) {
       const mode = label.dataset.modeLabel === 'sprint' ? sprint : ads;
       label.textContent = mode.toUpperCase();
@@ -723,10 +756,16 @@ export class UI {
       if (bindings[action]) node.textContent = formatBinding(bindings[action]);
     }
     if (this.el.tutorialKey) this.el.tutorialKey.textContent = formatBinding(bindings.briefing);
-    if (this.el.tutorialKey2) this.el.tutorialKey2.textContent = formatBinding(bindings.briefing);
+  }
+
+  _toggleIcon(button, active, normalLabel, activeLabel) {
+    button.classList.toggle('is-active', active);
+    button.title = active ? activeLabel : normalLabel;
+    button.setAttribute('aria-label', button.title);
   }
 
   syncSettings() {
+    this._toggleIcon(this.el.sound, !this.settings.get('volume'), 'Mute audio', 'Unmute audio');
     const s = this.settings.values;
     if (this.el.sensitivity) {
       this.el.sensitivity.value = s.sensitivity;
@@ -770,10 +809,6 @@ export class UI {
       const active = button.dataset.quality === quality;
       button.setAttribute('aria-checked', String(active));
     }
-    if (this.el.qualityNote) {
-      this.el.qualityNote.textContent =
-        quality === 'high' ? 'BLOOM + SHADOWS' : quality === 'medium' ? 'BALANCED' : 'PERFORMANCE';
-    }
   }
 
   openModal(id) {
@@ -781,15 +816,21 @@ export class UI {
     if (!target) return;
     if (this.modal && this.modal !== target) this.closeModal(true);
     this.lastFocus = document.activeElement;
+    if (id === 'operations-modal') this._previewOperation(this.level);
     this.modal = target;
     target.hidden = false;
     document.body.classList.add('modal-open');
-    const first = target.querySelector(FOCUSABLE);
-    if (first) requestAnimationFrame(() => first.focus({ preventScroll: true }));
+    const first = id === 'operations-modal'
+      ? this.operationCards.get(this.level.id).card
+      : target.querySelector(FOCUSABLE);
+    if (first) requestAnimationFrame(() => {
+      if (this.modal === target) first.focus({ preventScroll: false });
+    });
   }
 
   closeModal(silent = false) {
     if (!this.modal) return;
+    this._cancelBindingCapture();
     this.modal.hidden = true;
     this.modal = null;
     document.body.classList.remove('modal-open');
@@ -808,48 +849,39 @@ export class UI {
     if (!level) return;
     this.level = level;
 
-    if (this.el.heroCopy) this.el.heroCopy.textContent = level.hero;
-    if (this.el.menuLocation) this.el.menuLocation.textContent = `${level.locationShort} / ${level.coords}`;
-    if (this.el.activeMission) this.el.activeMission.textContent = `${level.index} / ${level.name}`;
-    if (this.el.activeReadout) this.el.activeReadout.textContent = level.readout;
-    if (this.el.dossierIndex) this.el.dossierIndex.textContent = level.code;
-    if (this.el.dossierTitle) this.el.dossierTitle.textContent = level.dossierTitle;
-    if (this.el.dossierCopy) this.el.dossierCopy.textContent = level.brief;
-    if (this.el.dossierObjective) this.el.dossierObjective.textContent = level.objective;
-    if (this.el.dossierHostiles) {
-      this.el.dossierHostiles.textContent = `${String(level.hostiles).padStart(2, '0')} // ${this.completed.has(level.id) ? 'CLEARED' : 'ACTIVE'}`;
-    }
-    if (this.el.dossierThreat) this.el.dossierThreat.textContent = level.threat;
-    if (this.el.dossierExfil) this.el.dossierExfil.textContent = level.exfilLabel ? `MANUAL // ${level.exfilLabel}` : 'MANUAL';
-    if (this.el.dossierCoords) this.el.dossierCoords.textContent = level.coords;
-    if (this.el.objectiveTitle) this.el.objectiveTitle.textContent = level.objective;
-    if (this.el.diagramMain) this.el.diagramMain.setAttribute('d', level.diagram.main);
-    if (this.el.diagramAccent) {
-      this.el.diagramAccent.setAttribute('d', level.diagram.accent);
-      this.el.diagramAccent.setAttribute('stroke', level.accent);
-    }
-    if (this.el.diagramLabel) this.el.diagramLabel.textContent = `${level.locationShort} // GRID ${level.index}`;
-    if (this.el.diagramScale) this.el.diagramScale.textContent = `THREAT ${level.threat}`;
-    const briefLine = getNarrative(level.id).intro?.[0];
-    if (this.el.operationsBrief && briefLine) {
-      this.el.operationsBrief.textContent = briefLine.text;
-      if (this.el.operationsBriefSpeaker) {
-        this.el.operationsBriefSpeaker.textContent = `${getSpeaker(briefLine.speaker).name} // MISSION COMMAND`;
-      }
-    }
-    const startIndex = this.el.startButton?.querySelector('.btn__index');
-    if (startIndex) startIndex.textContent = level.index;
+    this.el.menuLocation.textContent = `Operation ${level.index}  /  ${level.locationShort}`;
+    this.el.activeMission.textContent = level.name;
+    Array.from(this.el.steps.children).forEach((step, i) => {
+      step.classList.toggle('current', i === level.order - 1);
+    });
+    this.el.objectiveTitle.textContent = level.objective;
+    this._previewOperation(level);
 
     this.setObjectiveState({
       status: 'STANDBY',
       progress: 0,
       locked: false,
       lockReason: '',
-      hint: 'CLOCK STARTS WHEN YOU LEAVE THE SAFE ZONE // KILLS NEVER END THE MISSION',
+      hint: 'Leave the safe zone to start the timer.',
     });
     this.updateHostiles({ remaining: level.hostiles, killed: 0, total: level.hostiles });
     this._refreshOperationStates();
-    this._renderBestTime();
+  }
+
+  _previewOperation(level) {
+    this.operationCards.get(this.previewId)?.card.classList.remove('is-preview');
+    this.previewId = level.id;
+    this.operationCards.get(level.id).card.classList.add('is-preview');
+    this.el.operationsSite.textContent = level.location;
+    this.el.operationsName.textContent = level.name;
+    this.el.operationsBrief.textContent = level.brief;
+    this.el.dossierObjective.textContent = level.objective;
+    this.el.dossierExfil.textContent = level.exfilLabel;
+    this.el.dossierHostiles.textContent = level.hostiles;
+    this.el.dossierTime.textContent = formatTime(level.timeLimit).split('.')[0];
+    this.el.diagramMain.setAttribute('d', level.diagram.main);
+    this.el.diagramAccent.setAttribute('d', level.diagram.accent);
+    this._renderBestTime(level);
   }
 
   _refreshOperationStates() {
@@ -862,22 +894,16 @@ export class UI {
       entry.card.classList.toggle('is-active', active);
       entry.card.classList.toggle('is-cleared', cleared);
       entry.card.setAttribute('aria-pressed', String(active));
-      entry.state.textContent = active ? 'ACTIVE' : cleared ? 'CLEARED' : 'READY';
+      entry.state.textContent = cleared ? 'CLEARED' : active ? 'SELECTED' : '';
     }
     if (this.el.operationsStatus) {
-      this.el.operationsStatus.textContent = `${String(LEVELS.length).padStart(2, '0')} OPERATIONS // ${String(this.completed.size).padStart(2, '0')} CLEARED`;
-    }
-    if (this.el.dossierHostiles) {
-      this.el.dossierHostiles.textContent = `${String(this.level.hostiles).padStart(2, '0')} // ${this.completed.has(this.level.id) ? 'CLEARED' : 'ACTIVE'}`;
+      this.el.operationsStatus.textContent = `${this.completed.size} / ${LEVELS.length} cleared`;
     }
   }
 
-  _renderBestTime() {
-    const time = this.bestTimes[this.level.id] ?? null;
-    this.bestTime = time;
-    if (this.el.bestTime) {
-      this.el.bestTime.textContent = time ? `BEST TIME ${formatTime(time)}` : 'BEST TIME —:—';
-    }
+  _renderBestTime(level = this.level) {
+    const time = this.bestTimes[level.id];
+    this.el.bestTime.textContent = time ? formatTime(time) : '—';
   }
 
   showMenu() {
@@ -908,6 +934,7 @@ export class UI {
 
   enterGame() {
     this.el.menu.classList.add('is-leaving');
+    this.el.menu.hidden = true;
     this.el.hud.classList.remove('is-hidden');
     this.el.hud.setAttribute('aria-hidden', 'false');
     this.el.pause.hidden = true;
@@ -933,9 +960,7 @@ export class UI {
       this.el.pauseObjectiveStatus.dataset.state = String(stats.objectiveStatus).toLowerCase();
       this.el.pauseObjectiveStatus.classList.toggle('is-locked', stats.objectiveLocked);
     }
-    if (stats.objectiveHint && this.el.pauseObjectiveHint) {
-      this.el.pauseObjectiveHint.textContent = stats.objectiveHint;
-    }
+    this.el.pauseObjectiveHint.textContent = stats.objectiveHint || '';
     this._renderPauseLogs();
     this.setPauseLogTab(this.pauseLogTab);
     const resume = this.el.pause.querySelector('#resume-button');
@@ -993,14 +1018,10 @@ export class UI {
       }
     } else {
       grade = 'F';
-      rating = 'SIGNAL LOST';
+      rating = timedOut ? 'TIME EXPIRED' : 'OPERATIVE DOWN';
     }
 
-    this.el.endKicker.textContent = victory
-      ? `OPERATION COMPLETE // ${level.locationShort} SECURED`
-      : timedOut
-        ? `EXFIL WINDOW CLOSED // ${level.locationShort} NOT SECURED`
-        : `OPERATIVE DOWN // ${level.locationShort} LOST`;
+    this.el.endKicker.textContent = `${level.index}  /  ${level.name}`;
     this.el.endTitle.setAttribute('aria-label', victory ? 'Mission complete' : timedOut ? 'Exfil failed' : 'Signal lost');
     this.el.endTitle.childNodes[0].nodeValue = victory ? 'MISSION' : timedOut ? 'EXFIL' : 'SIGNAL';
     this.el.endTitleAccent.textContent = victory ? 'COMPLETE' : timedOut ? 'FAILED' : 'LOST';
@@ -1212,18 +1233,18 @@ export class UI {
   } = {}) {
     this.phase = phase;
     const kicker = {
-      SAFE_ZONE: 'SAFE ZONE // CLOCK HOLD',
-      MISSION_ACTIVE: 'ACTIVE DIRECTIVE',
+      SAFE_ZONE: 'SAFE ZONE',
+      MISSION_ACTIVE: 'OBJECTIVE',
       OBJECTIVE_COMPLETED: 'OBJECTIVE COMPLETE',
       EXTRACTION_ACTIVE: 'EXTRACTION ACTIVE',
       MISSION_SUCCESS: 'EXFIL COMPLETE',
       MISSION_FAILED: 'MISSION FAILED',
-    }[phase] || 'ACTIVE DIRECTIVE';
+    }[phase] || 'OBJECTIVE';
     if (this.el.objectivePhase) this.el.objectivePhase.textContent = kicker;
     if (objective && this.el.objectiveTitle) this.el.objectiveTitle.textContent = objective;
     this._syncHostileLabel();
     if (this.el.timerLabel) {
-      this.el.timerLabel.textContent = frozen ? 'EXFIL WINDOW' : 'TIME TO EXFIL';
+      this.el.timerLabel.textContent = frozen ? 'EXFIL WINDOW' : 'TIME LEFT';
     }
     if (this.el.timer) this.el.timer.classList.toggle('is-frozen', Boolean(frozen));
     this.el.hud?.classList.toggle('is-exfil', phase === 'EXTRACTION_ACTIVE');
@@ -1288,7 +1309,7 @@ export class UI {
     const stairName = vertical.stairName ? String(vertical.stairName).toUpperCase() : null;
     const text = stairName
       ? `${up ? 'ASCEND' : 'DESCEND'} // ${stairName}${distanceLabel}`
-      : `${up ? 'ASCEND' : 'DESCEND'} // FIND A STAIR TO L${floor} (${delta.toFixed(1)} M)`;
+      : `${up ? 'ASCEND' : 'DESCEND'} // STAIRS TO L${floor} (${delta.toFixed(1)} M)`;
     if (this.el.missionNavVerticalText) this.el.missionNavVerticalText.textContent = text;
     if (this.el.missionNavStairArrow) {
       this.el.missionNavStairArrow.textContent = up ? '↑' : '↓';
@@ -1329,8 +1350,8 @@ export class UI {
     }
     if (this.el.exfilGuideState) {
       this.el.exfilGuideState.textContent = active
-        ? 'ACTIVE // REACH THE PAD'
-        : `LOCKED // ${lockReason}`;
+        ? 'Reach the pad'
+        : `Locked · ${lockReason}`;
     }
   }
 
@@ -1410,13 +1431,9 @@ export class UI {
   addKillFeed(name = 'SENTINEL') {
     const row = document.createElement('div');
     row.className = 'killfeed__row';
-    const operative = document.createElement('b');
-    operative.textContent = 'PHANTOM-1';
-    const glyph = document.createElement('i');
-    glyph.textContent = '⌁';
     const target = document.createElement('b');
     target.textContent = name;
-    row.append(operative, glyph, target, document.createTextNode('NEUTRALIZED'));
+    row.append(target, document.createTextNode('down'));
     this.el.killfeed.prepend(row);
     while (this.el.killfeed.children.length > 4) {
       this.el.killfeed.lastElementChild?.remove();
@@ -1709,18 +1726,14 @@ export class UI {
   setLockState({ locked = false, visible = false, text = null, error = null } = {}) {
     if (!this.el.lockPrompt) return;
     const message = text || (error
-      ? 'MOUSE CAPTURE BLOCKED // CLICK THE VIEWPORT TO RETRY'
-      : 'MOUSE RELEASED // CLICK THE VIEWPORT TO RECAPTURE');
+      ? 'Click to retry mouse capture'
+      : 'Click to resume aiming');
     if (this.el.lockPromptText) this.el.lockPromptText.textContent = message;
     this.el.lockPrompt.classList.toggle('is-visible', Boolean(visible) && !locked);
     this.el.lockPrompt.setAttribute('aria-hidden', String(!(visible && !locked)));
     if (this.el.pauseLockNote) {
-      this.el.pauseLockNote.hidden = Boolean(locked);
-      this.el.pauseLockNote.textContent = locked
-        ? ''
-        : error
-          ? 'MOUSE CAPTURE FAILED // CLICK RESUME TO RETRY'
-          : 'MOUSE RELEASED // RESUME TO RECAPTURE';
+      this.el.pauseLockNote.hidden = locked || !error;
+      this.el.pauseLockNote.textContent = 'Mouse capture failed. Select Resume to retry.';
     }
   }
 
@@ -1798,11 +1811,6 @@ export class UI {
     this.el.lowHealth.style.display = show ? 'block' : '';
   }
 
-  setMenuRequirementError(message) {
-    const requirements = document.querySelector('.menu__requirements');
-    if (requirements) requirements.dataset.error = message;
-  }
-
   clearTransient() {
     this.deployment = null;
     this.messages.clear();
@@ -1832,7 +1840,7 @@ export class UI {
       progress: 0,
       locked: false,
       lockReason: '',
-      hint: 'CLOCK STARTS WHEN YOU LEAVE THE SAFE ZONE // KILLS NEVER END THE MISSION',
+      hint: 'Leave the safe zone to start the timer.',
     });
     this.updateHostiles({ remaining: 0, killed: 0, total: 0 });
   }

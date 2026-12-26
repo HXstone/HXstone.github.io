@@ -1,0 +1,219 @@
+/* Field manual and settings use a shared scroll region between fixed actions. */
+.manual-body, .settings-body {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--accent) transparent;
+  scrollbar-width: thin;
+  font-size: clamp(15px, 1.1vw, 17px);
+  padding: 5px;
+  margin-inline: -5px;
+}
+.manual-body {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(18px, 4vh, 44px);
+  justify-content: safe center;
+}
+.controls-grid, .manual-rules {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(18px, 3vw, 48px);
+}
+.controls-col h3, .manual-rules b, .settings-tabs button {
+  font: 700 clamp(14px, 1vw, 17px)/1.2 var(--sans);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+.controls-col h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 1.3vh;
+}
+.controls-col svg {
+  width: 21px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.7;
+}
+.control-row, .option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  padding-block: 5px;
+}
+.control-row { min-height: clamp(38px, 6.2vh, 58px); }
+.control-row small, .manual-note, .bindings-note, .manual-rules p, #save-warning {
+  color: var(--muted);
+}
+.control-row small {
+  font: 500 12px var(--mono);
+  margin-left: 4px;
+}
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: flex-end;
+}
+.keys kbd { min-width: 25px; text-align: center; }
+.manual-rules {
+  list-style: none;
+  counter-reset: step;
+  padding: 0;
+  margin: 0;
+}
+.manual-rules li { counter-increment: step; }
+.manual-rules b::before {
+  content: counter(step, decimal-leading-zero);
+  font: 500 14px var(--mono);
+  color: var(--accent);
+  margin-right: 10px;
+}
+.manual-rules p { margin-top: 6px; line-height: 1.45; }
+
+/* The selected category and control are marked by both tone and shape. */
+.settings-tabs {
+  display: flex;
+  gap: clamp(14px, 3.5vw, 56px);
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+}
+.settings-tabs button {
+  flex: none;
+  color: var(--muted);
+  padding: 10px 1px 12px;
+  border-bottom: 3px solid transparent;
+}
+.settings-tabs button:focus-visible { outline-offset: -2px; }
+.settings-tabs button:hover, .settings-tabs button[aria-selected="true"] {
+  color: var(--ink);
+  border-color: var(--accent);
+}
+.settings-body { padding-block: 4px; }
+.settings-body [role="tabpanel"]:not([hidden], #options-keys) {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.settings-body .option { flex: 1 0 auto; }
+.option {
+  min-height: 42px;
+  font-weight: 500;
+  padding-inline: 8px;
+}
+.option:hover, .option:focus-within, .binding-row:hover { background: #fff1; }
+.option-range, .segmented {
+  width: min(60%, 540px);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.option-range output {
+  min-width: 7ch;
+  text-align: right;
+  font: 500 15px var(--mono);
+}
+.option-range input {
+  appearance: none;
+  flex: 1;
+  height: 32px;
+  background: linear-gradient(to right, var(--accent) var(--fill), #ffffff38 0) center / 100% 4px no-repeat;
+  cursor: pointer;
+  margin: 0;
+}
+.option-range input::-webkit-slider-thumb {
+  appearance: none;
+  width: 9px;
+  height: 21px;
+  background: var(--ink);
+}
+.option-range input::-moz-range-thumb {
+  width: 9px;
+  height: 21px;
+  background: var(--ink);
+  border: none;
+  border-radius: 0;
+}
+.option input[role="switch"] {
+  appearance: none;
+  width: 48px;
+  height: 24px;
+  padding: 4px;
+  background: #ffffff35;
+  margin: 0;
+  cursor: pointer;
+}
+.option input[role="switch"]::after {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  background: white;
+  transition: transform .16s ease;
+}
+.option input[role="switch"]:checked { background: var(--accent); }
+.option input[role="switch"]:checked::after { transform: translateX(24px); background: #111; }
+.segmented button, .binding-key {
+  background: #ffffff12;
+  min-height: 34px;
+  font-size: clamp(13px, 1vw, 15px);
+  color: var(--ink);
+}
+.segmented button {
+  flex: 1;
+  padding: 6px;
+  font-weight: 600;
+}
+.segmented button:hover, .binding-key:hover { background: #ffffff29; }
+.segmented button[aria-checked="true"], .binding-key.is-capturing {
+  background: var(--accent);
+  color: #131417;
+}
+.subtitle-preview { font-size: 16px; text-align: right; margin: 12px 8px 0; }
+.subtitle-preview b { color: var(--accent); margin-right: 8px; text-transform: uppercase; }
+.subtitles-large .subtitle-preview { font-size: 21px; }
+.bindings-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 4vw;
+  margin-block: 14px;
+}
+.binding-row {
+  display: grid;
+  grid-template-columns: 1fr minmax(100px, .6fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+.binding-row .mono { letter-spacing: .015em; font-size: 13px; }
+.binding-row__reset { color: var(--muted); padding: 5px; }
+.binding-row__reset:hover, #reset-settings:hover, #reset-bindings:hover { color: var(--accent); }
+#reset-settings, #reset-bindings {
+  text-transform: uppercase;
+  font: 500 13px var(--mono);
+  letter-spacing: .04em;
+}
+#save-warning, .manual-note, .bindings-note { font-size: 14px; }
+@media (max-width: 960px) {
+  .controls-grid, .manual-rules { grid-template-columns: 1fr; }
+  .bindings-grid { grid-template-columns: 1fr; }
+  .option { flex-wrap: wrap; gap: 8px; padding-block: 10px; }
+  .segmented { flex-wrap: wrap; }
+}
+@media (max-width: 720px) {
+  .option-range, .segmented { width: 100%; }
+  .manual-note { display: none; }
+}
+@media (max-height: 680px) {
+  .settings-body { padding-top: 5px; }
+  .settings-tabs button { padding-block: 7px; }
+  .option { min-height: 38px; padding-block: 2px; }
+  .binding-row { padding-block: 4px; }
+}

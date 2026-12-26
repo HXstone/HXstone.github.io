@@ -32,12 +32,12 @@ const line = (speaker, text) => ({ speaker, text });
 const NARRATIVE = {
   'site-09': {
     intro: [
-      line('VOSS', 'PHANTOM-1. Six hours ago SITE-09 went dark. The sentinel grid is still active and the CROWN archive is still inside. Recover the archive key. Nothing else leaves that facility.'),
-      line('KITE', 'I have eight signatures. They are not sweeping for intruders. They are holding the command deck in a ring.'),
-      line('VOSS', 'Then break the ring. The clock starts when you leave the insertion bay.'),
+      line('VOSS', 'PHANTOM-1, SITE-09 went dark six hours ago. Recover the CROWN key. Nothing else leaves.'),
+      line('KITE', 'Eight sentinels. They’ve formed a ring around the command deck.'),
+      line('VOSS', 'Break the ring.'),
     ],
     missionStart: [
-      line('KITE', 'You are clear of the safe zone. Exfil clock is running. I will keep the archive channel open.'),
+      line('KITE', 'Clock’s running. I’ll keep the archive channel open.'),
     ],
     terminal: {
       id: 'S09-ARCHIVE',
@@ -72,7 +72,6 @@ const NARRATIVE = {
       radio: [
         line('KITE', 'Key is clean. The command deck just pushed an evacuation order with no destination.'),
         line('VOSS', 'Service lift, east corridor. Take it before the sentinels regroup.'),
-        line('KITE', 'Clock is still running. Go.'),
       ],
     },
     extraction: [
@@ -88,11 +87,11 @@ const NARRATIVE = {
 
   foundry: {
     intro: [
-      line('VOSS', 'Ashline never stopped producing. The casting line was building sentinel chassis under a civil contract. The crane-control gallery has the production log. Secure it and get to the east loading gate.'),
-      line('KITE', 'They are not defending the exits. They are holding the crane control and the furnace deck. That is a lot of effort for a dead factory.'),
+      line('VOSS', 'Ashline built sentinel chassis under a civilian contract. Get the production log from crane control.'),
+      line('KITE', 'Guards at crane control and the furnace deck. Busy place for a dead factory.'),
     ],
     missionStart: [
-      line('KITE', 'Exfil clock is running. The gallery stair is on the west side of the casting floor.'),
+      line('KITE', 'West stairs to the gallery. Exit through the east loading gate.'),
     ],
     terminal: {
       id: 'ASH-MANIFEST',
@@ -144,12 +143,12 @@ const NARRATIVE = {
 
   port: {
     intro: [
-      line('VOSS', 'K-7 is the Citadel’s supply throat. Secure the cargo manifest from the office above the loading bay, then reach the west quay skiff.'),
-      line('KITE', 'It is a container maze with snipers. Also there are nineteen cryo pods on the manifest and only eighteen on the quay.'),
+      line('VOSS', 'K-7 supplies the Citadel. Get the manifest from the office above the loading bay.'),
+      line('KITE', 'Snipers among the containers. Nineteen cryopods listed, eighteen on the quay.'),
       line('VOSS', 'Count them after the manifest is secure.'),
     ],
     missionStart: [
-      line('KITE', 'Clock is live. Manifest office is up the stair inside the loading bay; skiff is west.'),
+      line('KITE', 'Take the stairs inside the loading bay. The skiff is on the west quay.'),
     ],
     terminal: {
       id: 'K7-BILL',
@@ -201,11 +200,11 @@ const NARRATIVE = {
 
   polar: {
     intro: [
-      line('VOSS', 'Vostok-3’s containment failed. Dr. Vale is inside. Access her observation log from the gallery and purge the station.'),
-      line('KITE', 'Thermal says the core is cold. That is not a containment failure. That is someone shutting it down on purpose.'),
+      line('VOSS', 'Containment failed at Vostok-3. Vale’s inside. Get her log from the gallery. Purge the station.'),
+      line('KITE', 'The core’s cold. Someone shut it down on purpose.'),
     ],
     missionStart: [
-      line('KITE', 'Clock is running. Gallery stair is in the north lab, past the atrium.'),
+      line('KITE', 'Gallery stairs are in the north lab, past the atrium.'),
     ],
     terminal: {
       id: 'VOSTOK-VALE',
@@ -220,7 +219,7 @@ const NARRATIVE = {
       alarm: true,
       deployWave: 2,
       radio: [
-        line('VALE', 'You are not the first operative she has sent, and you will not be the last. Ask her about the iterations.'),
+        line('VALE', 'She’s sent others. There’ll be more. Ask her about the iterations.'),
         line('VOSS', 'That file is fabricated. Burn it. Burn the lab.'),
         line('KITE', 'Voss, she is not—'),
         line('VOSS', 'That is an order.'),
@@ -258,12 +257,12 @@ const NARRATIVE = {
 
   silo: {
     intro: [
-      line('VOSS', 'Echo-4 still has a launch ring. Recover the launch record from the west control gantry before the payload authority resets.'),
+      line('VOSS', 'Get Echo-4’s launch record from the west gantry before payload authorization resets.'),
       line('KITE', 'I am reading a payload manifest with no payload. Someone beat us here.'),
       line('VOSS', 'Then find out who signed for it.'),
     ],
     missionStart: [
-      line('KITE', 'Exfil clock active. West stair, up to control. North tunnel is your way out.'),
+      line('KITE', 'West stairs to control. North tunnel out.'),
     ],
     terminal: {
       id: 'ECHO-LAUNCH',
@@ -314,11 +313,11 @@ const NARRATIVE = {
 
   desert: {
     intro: [
-      line('VOSS', 'Redline-6 is a supply node for the Citadel. The BLACKOUT preauthorization is in the ops block. Recover it and reach the radar LZ.'),
+      line('VOSS', 'Redline-6 supplies the Citadel. Recover the BLACKOUT preauthorization from the ops block.'),
       line('KITE', 'Open road, no backup, no automatic exfil. Classic.'),
     ],
     missionStart: [
-      line('KITE', 'Clock is running. Ops block is west; radar LZ is north. The yard between them is the killing ground.'),
+      line('KITE', 'Ops block west, radar LZ north. Watch the yard between them.'),
     ],
     terminal: {
       id: 'REDLINE-PREAUTH',
@@ -332,7 +331,7 @@ const NARRATIVE = {
     intel: {
       alarm: true,
       radio: [
-        line('KITE', 'These orders were written before the blackout. We were not responding to an emergency. We were the emergency.'),
+        line('KITE', 'These orders predate the blackout. We were the emergency.'),
         line('VOSS', 'KITE, you are relieved of comms.'),
         line('KITE', 'Copy. Switching to a channel she cannot close.'),
       ],
@@ -351,7 +350,7 @@ const NARRATIVE = {
     ],
     objectiveComplete: {
       radio: [
-        line('KITE', 'Preauth confirmed. BLACKOUT was signed before the incident. Voss built the cleanup before she built the emergency.'),
+        line('KITE', 'Confirmed. Voss signed the cleanup order before she staged the blackout.'),
         line('VOSS', 'Radar LZ is north. If you still remember who gave you this mission, use it.'),
         line('KITE', 'I remember. That is the problem.'),
       ],
@@ -369,12 +368,12 @@ const NARRATIVE = {
 
   research: {
     intro: [
-      line('VOSS', 'Helix-7 contains the last CROWN research node. Recover the iteration index from the containment ring and reach the cold-storage lift.'),
+      line('VOSS', 'Helix-7 is the last CROWN lab. Recover the iteration index from the containment ring.'),
       line('KITE', 'Voss, the lab is broadcasting your voice on a loop. I do not like it.'),
       line('VOSS', 'Then stop listening and recover the index.'),
     ],
     missionStart: [
-      line('KITE', 'Clock is running. Index console is in the containment ring; lift is behind the pod at the far end.'),
+      line('KITE', 'The cold-storage lift is behind the pod at the far end.'),
     ],
     terminal: {
       id: 'HELIX-SERIES',
@@ -408,7 +407,7 @@ const NARRATIVE = {
     ],
     objectiveComplete: {
       radio: [
-        line('KITE', 'Iteration index is out. Eighteen terminated. Nineteen active. Your serial is older than the program name.'),
+        line('KITE', 'Index recovered. Only iteration nineteen is active. Your serial predates the program name.'),
         line('WARDEN', 'I was iteration six. I chose the archive. You can choose differently.'),
         line('VOSS', 'WARDEN is a compromised command engram. Do not listen to it.'),
         line('KITE', 'He is the first thing she has not been able to erase.'),
@@ -428,12 +427,12 @@ const NARRATIVE = {
 
   citadel: {
     intro: [
-      line('VOSS', 'This is the end of the line, PHANTOM. The Citadel is launching a command pulse. Stop it, and I will wipe your record clean.'),
+      line('VOSS', 'PHANTOM, stop the Citadel’s command pulse and I’ll wipe your record clean.'),
       line('KITE', 'She is lying. The pulse is a purge order for every witness in the network. Including us.'),
       line('VOSS', 'Break the command guard. Overload the uplink. Then we are done.'),
     ],
     missionStart: [
-      line('KITE', 'Clock is running. Tower console is at the base. Command guard has to fall before the uplink will accept you.'),
+      line('KITE', 'Clear the guard to unlock the console at the base of the tower.'),
     ],
     terminal: null,
     events: [
