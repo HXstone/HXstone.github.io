@@ -390,7 +390,8 @@ export class MissionDirector {
       const gx = extraction.x - this.player.position.x;
       const gz = extraction.z - this.player.position.z;
       this.ui.updateExfilGuide({
-        visible: Boolean(this.world.extractionGuideVisible && this.started && !this.ended),
+        visible: Boolean(this.world.extractionGuideVisible && this.started && !this.ended &&
+          (!this.requiresClear || this.objectiveComplete)),
         bearing: Math.atan2(gx, -gz) + this.player.yaw,
         distance: Math.hypot(gx, gz),
         active: this.extractionActive,
@@ -467,16 +468,6 @@ export class MissionDirector {
       lockReason: '',
       hint: this.objectiveHint,
     });
-    this.ui.showEventBanner({
-      id: 'objective-complete',
-      kicker: 'PRIMARY OBJECTIVE COMPLETE',
-      title: 'EXFIL AUTHORIZED',
-      sub: `CLOCK IS STILL RUNNING // REACH ${this.extractionLabel}`,
-      accent: 'cyan',
-      hold: 4600,
-    });
-    this.ui.showToast('PRIMARY OBJECTIVE COMPLETE // EXTRACTION AUTHORIZED', 2800);
-    this.audio?.pickup?.();
     this.audio?.objectiveComplete?.();
 
     // The objective is complete, but the mission is not. The same clock
@@ -505,18 +496,15 @@ export class MissionDirector {
       lockReason: '',
       hint: this.objectiveHint,
     });
+    this.ui.setTimer(this.remaining, { frozen: false, label: 'TIME TO EXFIL' });
     this.ui.showEventBanner({
       id: 'extraction-active',
-      kicker: 'EXTRACTION ACTIVE',
+      kicker: 'PRIMARY OBJECTIVE SECURED',
       title: 'PROCEED TO EXFIL',
-      sub: `${this.extractionLabel} // ${Math.ceil(this.remaining / 60)} MIN REMAINING`,
+      sub: this.extractionLabel,
       accent: 'amber',
       hold: 4200,
     });
-    this.ui.showToast(
-      `EXFIL ACTIVE // ${Math.ceil(this.remaining / 60)} MIN REMAINING // MOVE NOW`,
-      3600,
-    );
     this.audio?.extractionActive?.();
     this.campaign?.onExtractionActive?.();
     this._updateNavigation();
@@ -543,7 +531,6 @@ export class MissionDirector {
       accent: 'cyan',
       hold: 4600,
     });
-    this.ui.showToast('COMMAND GUARD BROKEN // UPLINK EXPOSED', 2800);
     this.audio?.objectiveComplete?.();
     this.campaign?.onObjectiveReady?.();
     return true;

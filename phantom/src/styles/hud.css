@@ -2017,3 +2017,14 @@ html.hc-hud .mission-nav__floor {
     top: 186px;
   }
 }
+
+/* Keep navigation, sights and radio clear on short viewports. */
+.hud .tutorial { width: min(340px, 37vw); }
+.hud .tutorial__grid { grid-template-columns: 1fr; gap: 7px; }
+.hud .tutorial__grid li { grid-template-columns: 64px 1fr; align-items: baseline; }
+.hud .tutorial__grid kbd { color: var(--cyan); }
+.hud .combat-tips { visibility: hidden; }
+@media (max-height: 640px) {
+  .hud .tutorial { top: 88px; }
+  .hud .tutorial__grid p { line-height: 1.28; }
+}

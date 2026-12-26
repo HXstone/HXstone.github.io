@@ -79,7 +79,7 @@ const NARRATIVE = {
       line('KITE', 'Lift is holding. Move.'),
     ],
     timeWarnings: {
-      180: [line('KITE', 'Three minutes. The service lift is on a dead-man timer.')],
+      180: [line('KITE', 'The service lift is on a dead-man timer.')],
       60: [line('VOSS', 'PHANTOM, the lift is closing. Do not make me seal it.')],
     },
     debrief:
@@ -135,8 +135,8 @@ const NARRATIVE = {
       line('KITE', 'That gate is on the far side of the casting floor. Voss knows.'),
     ],
     timeWarnings: {
-      180: [line('KITE', 'Three minutes to gate closure. Cut through the aisles, not the furnace deck.')],
-      60: [line('KITE', 'One minute. The east gate is already descending.')],
+      180: [line('KITE', 'Cut through the aisles, not the furnace deck.')],
+      60: [line('KITE', 'The east gate is already descending.')],
     },
     debrief:
       'KITE: The line made eighteen bodies exactly like yours. Voss took the rest of the manifest offline before I could pull it. She is not cleaning up a factory; she is cleaning up a pattern.',
@@ -192,8 +192,8 @@ const NARRATIVE = {
       line('WARDEN', 'The cargo does not leave the quay.'),
     ],
     timeWarnings: {
-      180: [line('KITE', 'Three minutes. The skiff captain is already spooling the engine.')],
-      60: [line('WARDEN', 'Sixty seconds. The nineteenth pod never reached the Citadel. It is still here.')],
+      180: [line('KITE', 'The skiff captain is already spooling the engine.')],
+      60: [line('WARDEN', 'The nineteenth pod never reached the Citadel. It is still here.')],
     },
     debrief:
       'KITE: The nineteenth pod is missing from the quay. The Citadel logged it as delivered. No one signed for it. We are not following a shipment; we are following you.',
@@ -249,8 +249,8 @@ const NARRATIVE = {
       line('KITE', 'North hatch is beyond the observation room. Do not stop for the pods.'),
     ],
     timeWarnings: {
-      180: [line('KITE', 'Three minutes. Station heat is failing faster than the clock.')],
-      60: [line('VALE', 'One minute. The hatch freezes at zero. Run.')],
+      180: [line('KITE', 'Station heat is failing faster than the clock.')],
+      60: [line('VALE', 'The hatch freezes at zero. Run.')],
     },
     debrief:
       'KITE: Vale’s log is real. Voss ordered the lab burned before we entered. I am keeping this channel off her board. The “rescue” was a cleanup.',
@@ -305,8 +305,8 @@ const NARRATIVE = {
       line('KITE', 'North service tunnel is past the ring. The launch authority is waking the outer cells.'),
     ],
     timeWarnings: {
-      180: [line('KITE', 'Three minutes. The north tunnel is cycling closed.')],
-      60: [line('WARDEN', 'One minute, Iteration. This is where most of you end.')],
+      180: [line('KITE', 'The north tunnel is cycling closed.')],
+      60: [line('WARDEN', 'Time is running out, Iteration. This is where most of you end.')],
     },
     debrief:
       'KITE: CROWN left Echo-4 before we arrived. Every route points to the Citadel, and every order has Voss’s signature. She has been ahead of us since the first deployment.',
@@ -360,8 +360,8 @@ const NARRATIVE = {
       line('KITE', 'Radar LZ is lit. I am off her board now; this channel is mine. Get to the bird.'),
     ],
     timeWarnings: {
-      180: [line('KITE', 'Three minutes. The LZ is taking fire from the eastern hangar.')],
-      60: [line('KITE', 'One minute. I can hold the channel, not the clock. Move.')],
+      180: [line('KITE', 'The LZ is taking fire from the eastern hangar.')],
+      60: [line('KITE', 'I can hold the channel, not the clock. Move.')],
     },
     debrief:
       'KITE: Preauthorization confirmed. We were not sent to save anyone. We were sent to close the record. I have pulled every copy I can reach.',
@@ -419,8 +419,8 @@ const NARRATIVE = {
       line('WARDEN', 'You are not a copy of a person, Iteration. You are the process they keep resetting.'),
     ],
     timeWarnings: {
-      180: [line('KITE', 'Three minutes. The lift is cycling. If it seals, we lose the index.')],
-      60: [line('WARDEN', 'One minute. Choose what leaves with you.')],
+      180: [line('KITE', 'The lift is cycling. If it seals, we lose the index.')],
+      60: [line('WARDEN', 'Choose what leaves with you.')],
     },
     debrief:
       'KITE: Eighteen wiped. No remains. WARDEN was one of them before he became the thing guarding CROWN. You are not a copy of a person; you are the process they keep resetting. And you are still here.',
@@ -471,8 +471,8 @@ const NARRATIVE = {
       line('VALE', 'Go. The archive will remember this.'),
     ],
     timeWarnings: {
-      180: [line('KITE', 'Three minutes. The blast doors are already moving.')],
-      60: [line('CROWN', 'Causeway closure in sixty seconds. Evacuate.')],
+      180: [line('KITE', 'The blast doors are already moving.')],
+      60: [line('CROWN', 'Causeway closing. Evacuate.')],
     },
     debrief:
       'KITE: The archive is loose. Voss is offline. And for the first time, there is no version of the mission that ends with you being erased. The south causeway is behind you. The record is not.',

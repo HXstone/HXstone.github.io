@@ -1,3 +1,4 @@
+import { listenerPan } from '../core/Acoustics.js';
 import * as THREE from 'three';
 import { randomRange } from '../utils/math.js';
 import { createGlowTexture } from '../world/TextureFactory.js';
@@ -40,6 +41,20 @@ export class EnemyManager {
 
     this._createEnemies();
     this._createProjectiles();
+  }
+
+  setPalette(mode) {
+    const accessible = mode !== 'off';
+    for (const enemy of this.enemies) {
+      const precision = enemy.role === 'marksman';
+      const warning = mode === 'tritanopia' ? 0xff4b82 : 0xffb22b;
+      const accent = mode === 'tritanopia' ? 0x45f7d3 : 0x61c6ff;
+      const color = accessible ? (precision ? accent : warning) : enemy.roleConfig.visor;
+      enemy.visorMaterial.emissive.setHex(color);
+      enemy.coreMaterial.emissive.setHex(color);
+      enemy.chargeHalo.material.color.setHex(color);
+      enemy.chargeHalo.material.rotation = precision ? Math.PI/4 : 0;
+    }
   }
 
   _getNavForSpawn(spawn) {
@@ -277,7 +292,8 @@ export class EnemyManager {
       const hits = this._raycaster.intersectObjects(this.world.collisionMeshes, false);
       if (hits.length > 0) {
         this.effects.impact(hits[0].point, hits[0].face ? hits[0].face.normal.clone().transformDirection(hits[0].object.matrixWorld) : new THREE.Vector3(0, 1, 0), 'pistol');
-        this.audio.impact(0);
+        this.audio.impact(listenerPan(hits[0].point, player), hits[0].object.material?.metalness > .35,
+          hits[0].point.distanceTo(player.position));
         projectile.active = false;
         projectile.group.visible = false;
         continue;
@@ -331,9 +347,11 @@ export class EnemyManager {
   }
 
   onEnemyKilled(enemy, info = {}) {
-    const chest = new THREE.Vector3(enemy.position.x, 1.1, enemy.position.z);
+    const chest = enemy.position.clone();
+    chest.y += 1.28 * enemy.root.scale.y;
     this.effects.deathBurst(chest, 0xff6f55);
-    this.audio.explosion(0);
+    this.audio.explosion(listenerPan(chest, this.playerReference),
+      this.playerReference ? chest.distanceTo(this.playerReference.position) : 0);
     this._refreshHitMeshes();
 
     if (this.callbacks.onKill) {
@@ -382,6 +400,7 @@ export class EnemyManager {
       }
     }
     this.deferred.delete(enemy);
+    this.lastDeployment = enemy.position;
     enemy.setDormant(false);
     enemy.path = [];
     enemy.waitTimer = 0.3;
@@ -438,6 +457,7 @@ export class EnemyManager {
     let deployed = 0;
     for (const enemy of this.enemies) {
       if (!enemy.alive || (enemy.spawn.wave || 1) !== nextWave) continue;
+      this.lastDeployment = enemy.position;
       enemy.setDormant(false);
       enemy.path = [];
       enemy.waitTimer = 0.35;
@@ -492,17 +512,15 @@ export class EnemyManager {
     // squad, so they can only be released once the manager is torn down.
     for (const geometry of Object.values(this.assets.geos || {})) geometry.dispose();
     for (const material of [
-      this.assets.armor,
-      this.assets.armorLight,
-      this.assets.joint,
-      this.assets.polymer,
+      this.assets.proxy,
+      this.assets.plating,
       this.assets.red,
-      this.assets.cyan,
-      this.assets.gunmetal,
       this.assets.blobMaterial,
     ]) {
       material?.dispose();
     }
+    this.assets.chargeMaterial.map.dispose();
+    this.assets.chargeMaterial.dispose();
     this.assets.alertMaterial?.map?.dispose();
     this.assets.alertMaterial?.dispose();
     this.assets.blobGeometry?.dispose();

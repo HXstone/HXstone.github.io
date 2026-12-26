@@ -365,9 +365,12 @@ function buildFoundry(world) {
   for (const x of [-17.9, 17.9]) {
     addCraneLeg(world, x, 2.4, 8.4);
   }
-  const railA = new THREE.Mesh(new THREE.BoxGeometry(36.6, 0.35, 0.5), m.steel);
-  railA.position.set(0, 8.35, 2.4);
+  const railA = new THREE.Mesh(new THREE.BoxGeometry(41.2, 0.35, 0.5), m.steel);
+  railA.position.set(0, 8.35, 0);
   crane.add(railA);
+  const flange = new THREE.Mesh(new THREE.BoxGeometry(41.2, .12, .78), m.containerRust);
+  flange.position.set(0, 8.58, 0);
+  crane.add(flange);
   const trolley = new THREE.Group();
   trolley.position.set(-2.5, 8.1, 0);
   crane.add(trolley);
@@ -627,11 +630,6 @@ function buildPort(world) {
       );
       world.addEmissiveStrip(stack.x, stack.h + 0.06, stack.z + 1.3, 0.7, 0.025, 0.04, m.amber);
     }
-  }
-
-  // Container labels and door-side details for scale.
-  for (const x of [-24, -10.5, 8.2, 22.8, -12.1, 4.2, -8.2, 6.8]) {
-    world.addSign(m.signs.service, x, 1.4, 17.8, 2.2, 0.7, 0);
   }
 
   // Warehouse on the north-east corner. Two open loading bays face the yard.
@@ -1068,6 +1066,13 @@ function buildPolar(world) {
 
   // Snow ingress around the broken skylight; purely visual, no collision.
   const drift = new THREE.Mesh(new THREE.SphereGeometry(4.2, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), m.snow);
+  const vertices = drift.geometry.attributes.position;
+  for (let i = 0; i < vertices.count; i++) {
+    const x = vertices.getX(i), z = vertices.getZ(i);
+    const offset = 1 + .14*Math.sin(3*x + z) + .1*Math.cos(4*z - x);
+    vertices.setXYZ(i, x*offset, vertices.getY(i)*offset, z*offset);
+  }
+  drift.geometry.computeVertexNormals();
   drift.scale.set(1, 0.09, 0.6);
   drift.position.set(0, 0.02, 12.6);
   drift.receiveShadow = true;

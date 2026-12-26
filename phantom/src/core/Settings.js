@@ -147,8 +147,9 @@ export class Settings {
   #save() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.values));
+      this.saveFailed = false;
     } catch {
-      // Non-fatal: settings simply won't persist.
+      this.saveFailed = true;
     }
   }
 }

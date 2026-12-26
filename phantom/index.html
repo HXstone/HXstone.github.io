@@ -72,7 +72,7 @@
             <strong id="timer" class="mono">12:00.0</strong>
           </div>
           <div class="mission-stats__cell mission-stats__cell--hostiles">
-            <span class="k">HOSTILES</span>
+            <span class="k">TOTAL LEFT</span>
             <strong id="hostiles-remaining" class="mono">08</strong>
           </div>
           <div class="mission-stats__cell mission-stats__cell--kills">
@@ -113,39 +113,17 @@
 
       <aside id="tutorial" class="tutorial" aria-hidden="true">
         <div class="tutorial__head">
-          <span class="mono tutorial__kicker"><span class="status-dot"></span>FIELD BRIEFING // FIRST DEPLOYMENT</span>
+          <span class="mono tutorial__kicker"><span class="status-dot"></span>FIELD BRIEFING</span>
           <span class="mono tutorial__dismiss"><kbd id="tutorial-key">H</kbd> HIDE</span>
         </div>
         <ul class="tutorial__grid">
-          <li>
-            <span class="tutorial__title mono">POINTER LOCK</span>
-            <p>Mouse look is captured by the viewport. <kbd>ESC</kbd> releases it — click the viewport or RESUME to recapture.</p>
-          </li>
-          <li>
-            <span class="tutorial__title mono">SAFE ZONE</span>
-            <p>The exfil clock is held while you stand inside the marked bay. It starts the moment you cross the threshold.</p>
-          </li>
-          <li>
-            <span class="tutorial__title mono">ONE COUNTDOWN</span>
-            <p>There is a single exfil window. Securing the primary objective does <em>not</em> reset or extend it.</p>
-          </li>
-          <li>
-            <span class="tutorial__title mono"><kbd data-bind="interact">F</kbd> INTERACT</span>
-            <p>Objective console, archive nodes and biocells. You must be in range, facing the target, with no wall between.</p>
-          </li>
-          <li>
-            <span class="tutorial__title mono"><kbd data-bind="reload">R</kbd> RELOAD · SWITCH</span>
-            <p>Finite magazines. Reload behind cover; switch weapons with <kbd data-bind="weapon1">1</kbd><kbd data-bind="weapon2">2</kbd><kbd data-bind="swap">Q</kbd>.</p>
-          </li>
-          <li>
-            <span class="tutorial__title mono">EXTRACTION</span>
-            <p>Clearing every hostile never wins. Secure the objective, then stand on the physical extraction pad before <b>00:00</b>.</p>
-          </li>
+          <li><span class="tutorial__title mono">MOVE</span>
+            <p><kbd data-bind="forward">W</kbd> <kbd data-bind="left">A</kbd> <kbd data-bind="back">S</kbd> <kbd data-bind="right">D</kbd> · Leaving starts the clock.</p></li>
+          <li><span class="tutorial__title mono">SECURE</span>
+            <p>Face the objective and press <kbd data-bind="interact">F</kbd>.</p></li>
+          <li><span class="tutorial__title mono">EXTRACT</span>
+            <p>Reach the active pad before time runs out.</p></li>
         </ul>
-        <div class="tutorial__foot mono">
-          <span>CROSS THE THRESHOLD OR PRESS <kbd id="tutorial-key-3" data-bind="briefing">H</kbd> TO HIDE</span>
-          <span>BRIEFING STAYS OUT OF THE WAY</span>
-        </div>
       </aside>
 
       <div id="lock-prompt" class="lock-prompt" role="status" aria-live="polite" aria-hidden="true">
@@ -264,7 +242,7 @@
         <div class="menu__meta mono">
           <span><i class="status-dot"></i>SIMULATION LIVE</span>
           <span id="menu-location">SITE-09 / 04:17 N</span>
-          <span>BUILD 1.4.1</span>
+          <span>BUILD 1.5.0</span>
         </div>
       </header>
 
@@ -690,7 +668,7 @@
 
               <div class="setting setting--row">
                 <div>
-                  <span class="setting__title">RADIO SUBTITLES</span>
+                  <span class="setting__title">SHOW RADIO TEXT</span>
                   <p>Show dialogue text. The pause radio log keeps every line regardless.</p>
                 </div>
                 <label class="switch">
@@ -760,6 +738,7 @@
         </div>
 
         <div class="modal__foot">
+          <span id="save-warning" hidden role="status">STORAGE UNAVAILABLE · THIS SESSION ONLY</span>
           <button id="reset-settings" class="text-btn mono" type="button">RESET DEFAULTS</button>
           <button class="btn btn--small btn--primary" type="button" data-close><span class="btn__label">APPLY &amp; CLOSE</span></button>
         </div>

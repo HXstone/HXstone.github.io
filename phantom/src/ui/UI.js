@@ -28,14 +28,12 @@ export class UI {
     this.modal = null;
     this.lastFocus = null;
     this._timers = new Set();
+    this.messages = new Map();
     this._hitTimer = null;
-    this._toastTimer = null;
     this._damageTimer = null;
     this._lastAmmo = null;
     this._radioQueue = [];
     this._radioActive = false;
-    this._radioTimer = null;
-    this._intelTimer = null;
     this.intelOpen = false;
     this.radioActive = false;
     this.level = getLevel(DEFAULT_LEVEL_ID);
@@ -50,8 +48,6 @@ export class UI {
     this.tutorialVisible = false;
     this.tutorialSeen = this._readTutorialSeen();
     this._tutorialTimer = null;
-    this._bannerTimer = null;
-    this._threatTimer = null;
     this._lastThreatAt = -100;
     this._bindingCapture = null;
     this._focusRoot = null;
@@ -624,6 +620,7 @@ export class UI {
   }
 
   _emitSetting(key, value) {
+    document.getElementById('save-warning').hidden = !this.settings.saveFailed;
     if (this.callbacks.onSettingsChange) this.callbacks.onSettingsChange(key, value);
   }
 
@@ -1133,8 +1130,20 @@ export class UI {
     this._syncHostileLabel();
   }
 
+  setDeployment({ currentWave, maxWave, remaining }) {
+    this.deployment = { currentWave, maxWave, remaining };
+    const label = this.el.objectiveSubLabel;
+    if (!label) return;
+    const wave = maxWave > 1 ? 'WAVE ' + currentWave + '/' + maxWave + ' · ' : '';
+    const title = wave + 'IN FIELD';
+    const count = String(remaining).padStart(2, '0');
+    if (label.textContent !== title) label.textContent = title;
+    if (this.el.objectiveCount.textContent !== count) this.el.objectiveCount.textContent = count;
+  }
+
   _syncHostileLabel() {
     if (!this.el.objectiveSubLabel) return;
+    if (this.deployment) return this.setDeployment(this.deployment);
     if (this.remainingHostiles <= 0 && this.phase !== 'SAFE_ZONE') {
       this.el.objectiveSubLabel.textContent = 'SECTOR CLEAR';
       return;
@@ -1456,8 +1465,8 @@ export class UI {
       body,
       speaker,
     });
-    clearTimeout(this._intelTimer);
-    this._intelTimer = setTimeout(() => this.hideIntel(), 14000);
+    this.messages.delete('intel');
+    this.scheduleMessage('intel', () => this.hideIntel(), 14000);
   }
 
   /**
@@ -1490,7 +1499,7 @@ export class UI {
 
   hideIntel() {
     this.intelOpen = false;
-    clearTimeout(this._intelTimer);
+    this.messages.delete('intel');
     this.el.intelCard?.classList.remove('is-visible');
   }
 
@@ -1556,13 +1565,36 @@ export class UI {
     if (this.el.pauseLogArchive) this.el.pauseLogArchive.hidden = this.pauseLogTab !== 'archive';
   }
 
-  showRadio({ speaker, text }) {
+  // Message lifetimes advance only during gameplay, including the gap
+  // between two queued radio lines. Pausing never drains the queue.
+  scheduleMessage(channel, callback, ms) {
+    this.messages.set(channel, { callback, ms });
+  }
+
+  tickMessages(dt) {
+    if (!this.messages.size) return;
+    for (const [channel, timer] of [...this.messages]) {
+      if (this.messages.get(channel) !== timer) continue;
+      timer.ms -= dt * 1000;
+      if (timer.ms <= 0) {
+        this.messages.delete(channel);
+        timer.callback();
+      }
+    }
+  }
+
+  _logMessage(speaker, text) {
     if (!text) return;
     const entry = { speaker, text, at: this.missionClock };
     this.radioHistory.push(entry);
     if (this.radioHistory.length > MAX_RADIO_HISTORY) this.radioHistory.shift();
-    this.audio?.radioBeep?.();
     this._renderPauseLogs();
+  }
+
+  showRadio({ speaker, text }) {
+    if (!text) return;
+    this._logMessage(speaker, text);
+    this.audio?.radioBeep?.();
     this._radioQueue.push({ speaker, text });
     if (!this._radioActive) this._playNextRadio();
   }
@@ -1582,17 +1614,17 @@ export class UI {
     this.el.radio.style.setProperty('--radio-accent', line.speaker?.accent || '#6be7ff');
     this.el.radio.classList.add('is-visible');
     const duration = clamp(2400 + line.text.length * 38, 3200, 7600);
-    clearTimeout(this._radioTimer);
-    this._radioTimer = setTimeout(() => {
+    this.messages.delete('radio');
+    this.scheduleMessage('radio', () => {
       this.el.radio.classList.remove('is-visible');
       this._radioActive = false;
       this.radioActive = false;
-      this._radioTimer = setTimeout(() => this._playNextRadio(), 180);
+      this.scheduleMessage('radio', () => this._playNextRadio(), 180);
     }, duration);
   }
 
   hideRadio() {
-    clearTimeout(this._radioTimer);
+    this.messages.delete('radio');
     this._radioQueue = [];
     this._radioActive = false;
     this.radioActive = false;
@@ -1609,6 +1641,7 @@ export class UI {
    */
   showEventBanner({ kicker = 'MISSION UPDATE', title = '', sub = '', accent = 'cyan', hold = 4200 } = {}) {
     if (!this.el.eventBanner) return;
+    this._logMessage({name: 'MISSION'}, [title, sub].filter(Boolean).join(' // '));
     if (this.el.eventBannerKicker) this.el.eventBannerKicker.textContent = kicker;
     if (this.el.eventBannerTitle) this.el.eventBannerTitle.textContent = title;
     if (this.el.eventBannerSub) this.el.eventBannerSub.textContent = sub;
@@ -1618,12 +1651,12 @@ export class UI {
     void this.el.eventBanner.offsetWidth;
     this.el.eventBanner.classList.add('is-visible');
     this.el.eventBanner.setAttribute('aria-hidden', 'false');
-    clearTimeout(this._bannerTimer);
-    this._bannerTimer = setTimeout(() => this.hideEventBanner(), Math.max(900, hold));
+    this.messages.delete('banner');
+    this.scheduleMessage('banner', () => this.hideEventBanner(), Math.max(900, hold));
   }
 
   hideEventBanner() {
-    clearTimeout(this._bannerTimer);
+    this.messages.delete('banner');
     this.el.eventBanner?.classList.remove('is-visible');
     this.el.eventBanner?.setAttribute('aria-hidden', 'true');
   }
@@ -1651,12 +1684,12 @@ export class UI {
         this.el.threatArrow.style.transform = `rotate(${(bearing * 180) / Math.PI}deg)`;
       }
     }
-    clearTimeout(this._threatTimer);
-    this._threatTimer = setTimeout(() => this.hideThreatAlert(), Math.max(900, duration));
+    this.messages.delete('threat');
+    this.scheduleMessage('threat', () => this.hideThreatAlert(), Math.max(900, duration));
   }
 
   hideThreatAlert() {
-    clearTimeout(this._threatTimer);
+    this.messages.delete('threat');
     this.el.threatAlert?.classList.remove('is-visible');
     this.el.threatAlert?.setAttribute('aria-hidden', 'true');
   }
@@ -1757,8 +1790,8 @@ export class UI {
   showToast(message, duration = 1800) {
     this.el.toast.textContent = message;
     this.el.toast.classList.add('is-visible');
-    clearTimeout(this._toastTimer);
-    this._toastTimer = setTimeout(() => this.el.toast.classList.remove('is-visible'), duration);
+    this.messages.delete('toast');
+    this.scheduleMessage('toast', () => this.el.toast.classList.remove('is-visible'), duration);
   }
 
   showLowHealthWarning(show) {
@@ -1771,6 +1804,8 @@ export class UI {
   }
 
   clearTransient() {
+    this.deployment = null;
+    this.messages.clear();
     this.el.killfeed.replaceChildren();
     this.el.toast.classList.remove('is-visible');
     this.el.damageDirection.classList.remove('is-active');

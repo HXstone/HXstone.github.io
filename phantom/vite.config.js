@@ -35,5 +35,8 @@ export default defineConfig({
     target: 'es2020',
     assetsInlineLimit: 4096,
     chunkSizeWarningLimit: 900,
+    rollupOptions: {
+      output: { manualChunks: { three: ['three'] } },
+    },
   },
 });

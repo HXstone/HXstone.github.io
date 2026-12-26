@@ -5,6 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { clamp, damp, formatTime } from '../utils/math.js';
+import { listenerPan } from './Acoustics.js';
 import { AudioEngine } from './AudioEngine.js';
 import { Input } from './Input.js';
 import { Settings } from './Settings.js';
@@ -95,7 +96,7 @@ export class Game {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.96;
+    this.renderer.toneMappingExposure = 1.08;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setPixelRatio(
@@ -121,7 +122,7 @@ export class Game {
     const room = new RoomEnvironment();
     this._envRenderTarget = pmrem.fromScene(room, 0.04);
     this.scene.environment = this._envRenderTarget.texture;
-    this.scene.environmentIntensity = 0.2;
+    this.scene.environmentIntensity = 0.47;
     if (room.dispose) room.dispose();
     pmrem.dispose();
 
@@ -205,11 +206,11 @@ export class Game {
     // Give the overlay weapon the same image-based lighting as the facility,
     // otherwise high-metalness gun materials read as flat black.
     this.weapons.weaponModel.scene.environment = this.scene.environment;
-    this.weapons.weaponModel.scene.environmentIntensity = 0.62;
+    this.weapons.weaponModel.scene.environmentIntensity = 0.86;
   }
 
   _createEnemyManager() {
-    return new EnemyManager({
+    const manager = new EnemyManager({
       scene: this.scene,
       world: this.world,
       effects: this.effects,
@@ -223,6 +224,8 @@ export class Game {
         onCommanderEngaged: (enemy, info) => this._handleCommanderEngaged(enemy, info),
       },
     });
+    manager.setPalette(this.settings.get('colorblind'));
+    return manager;
   }
 
   _createCampaign() {
@@ -297,17 +300,11 @@ export class Game {
           return;
         }
       }
-      const briefingKey = this.settings.get('bindings')?.briefing;
-      if (
-        briefingKey &&
-        event.code === briefingKey &&
-        this.state === 'playing' &&
-        !this.ui.modal
-      ) {
-        event.preventDefault();
-        this.ui.toggleTutorial();
-        return;
-      }
+      // Let native controls handle Enter/Space and prevent repeats leaking
+      // through modal transitions into a new mission.
+      if (event.repeat || this.ui.modal || event.target?.closest?.(
+        'button, a, input, select, textarea, [contenteditable], [role="button"], [role="tab"]'
+      )) return;
       if (
         (event.code === 'Enter' || event.code === 'NumpadEnter') &&
         this.state === 'paused' &&
@@ -385,7 +382,6 @@ export class Game {
     this.campaign = this._createCampaign();
     this.mission = this._createMission();
     this.effects.reset();
-    this.world.setShadows(this.quality !== 'low');
   }
 
   startNextMission() {
@@ -520,6 +516,7 @@ export class Game {
   }
 
   resetMission() {
+    this.audio.setSpace(this.levelId);
     this.gameTime = 0;
     this.kills = 0;
     this.damageTaken = 0;
@@ -548,6 +545,7 @@ export class Game {
       total: this.enemies.totalEnemies,
     });
     this.ui.noteClock(0);
+    this.ui.setDeployment(this.enemies);
     this.ui.updateHealth(this.player.health, this.player.shield);
     this.ui.updateWeapon(this.weapons.weapon);
     this.ui.updateAmmo({
@@ -566,6 +564,7 @@ export class Game {
   }
 
   _handleSettingChange(key, value) {
+    if (key === 'colorblind' || key === 'reset') this.enemies.setPalette(this.settings.get('colorblind'));
     if (key === 'volume') {
       this.audio.setVolume(value);
     } else if (key === 'sfxVolume' || key === 'uiVolume' || key === 'ambienceVolume' || key === 'radioVolume') {
@@ -598,6 +597,15 @@ export class Game {
     if (!import.meta.env.DEV) return;
     const game = this;
     window.__PHANTOM__ = {
+      showHitZones(enabled = true) {
+        const material = game.enemies.assets.proxy;
+        material.transparent = true;
+        material.opacity = .34;
+        material.depthTest = material.depthWrite = false;
+        material.color.setHex(0xff30c4);
+        material.visible = enabled;
+        material.needsUpdate = true;
+      },
       getSnapshot() {
         return {
           state: game.state,
@@ -1093,9 +1101,10 @@ export class Game {
     this.quality = quality;
     const ratio = Math.min(window.devicePixelRatio || 1, QUALITY_PIXEL_RATIO[quality] || 1.4);
     this.renderer.setPixelRatio(ratio);
-    this.world.setShadows(quality !== 'low');
+    this.world.setQuality(quality);
+    this.enemies.quality = quality;
     this.renderer.shadowMap.enabled = quality !== 'low';
-    this.effects.quality = quality;
+    this.effects.setQuality(quality);
     this._setupComposer();
     this._resize();
   }
@@ -1104,7 +1113,7 @@ export class Game {
     if (this.composer) {
       // EffectComposer.dispose() does not release pass-owned render targets.
       // UnrealBloomPass keeps the mip chain, so release it explicitly.
-      this.bloomPass?.dispose?.();
+      for (const pass of this.composer.passes) pass.dispose?.();
       this.composer.dispose();
       this.composer = null;
       this.bloomPass = null;
@@ -1155,6 +1164,7 @@ export class Game {
     // uses its original insertion-bay/reaction-hall framing.
     const base = this.world.menuCamera;
     const target = this.world.menuTarget;
+    if (this.settings.get('reducedMotion')) time = 0;
     const driftX = Math.sin(time * 0.045) * 1.6;
     const driftY = Math.sin(time * 0.16) * 0.12;
     this.camera.position.set(base.x + driftX, base.y + driftY, base.z);
@@ -1304,8 +1314,7 @@ export class Game {
         `CROWN GUARD DEPLOYED // ${String(count).padStart(2, '0')} NEW SIGNALS`,
         2400,
       );
-      this.ui.flashDamage();
-      this.audio.pickup();
+      this._signalDeployment();
     }
     return count;
   }
@@ -1318,8 +1327,7 @@ export class Game {
         `ALARM RESPONSE // ${String(count).padStart(2, '0')} ADDITIONAL SIGNALS`,
         2400,
       );
-      this.ui.flashDamage();
-      this.audio.pickup();
+      this._signalDeployment();
     }
     return count;
   }
@@ -1419,14 +1427,19 @@ export class Game {
     }
   }
 
+  _signalDeployment() {
+    const target = this.enemies.lastDeployment;
+    this.audio.reinforcement(target ? listenerPan(target, this.player) : 0);
+    this.ui.setDeployment(this.enemies);
+  }
+
   _handleWaveDeployed({ wave, totalWaves, deployed }) {
     if (this.state !== 'playing') return;
     this.ui.showToast(
       `REINFORCEMENT WAVE ${String(wave).padStart(2, '0')}/${String(totalWaves).padStart(2, '0')} // ${deployed} NEW SIGNALS`,
       2600,
     );
-    this.ui.flashDamage();
-    this.audio.pickup();
+    this._signalDeployment();
   }
 
   _finishMission(victory, failureReason = null) {
@@ -1474,6 +1487,8 @@ export class Game {
   }
 
   _updatePlaying(dt) {
+    this.ui.tickMessages(dt);
+    if (!this.ui.modal && this.input.actionPressed('briefing')) this.ui.toggleTutorial();
     this.player.update(dt);
     if (this.player.dead) return;
 
@@ -1483,6 +1498,7 @@ export class Game {
     if (this.state !== 'playing') return;
     this.gameTime = this.mission?.elapsed ?? this.gameTime + dt;
 
+    this.weapons.weaponModel.rim.color.lerp(this.world.hemi.color, 1 - Math.exp(-dt*3));
     this.weapons.update(dt, true);
     this.enemies.update(dt, this.player);
     this.effects.update(dt);
@@ -1510,6 +1526,7 @@ export class Game {
       this._hudAccumulator = 0;
       if (this.mission) {
         this.ui.noteClock(this.mission.elapsed);
+        this.ui.setDeployment(this.enemies);
         this.ui.setTimer(this.mission.remaining, {
           frozen: !this.mission.started,
           label: this.mission.started ? 'TIME TO EXFIL' : 'EXFIL WINDOW',
@@ -1590,6 +1607,7 @@ export class Game {
     this.weapons.dispose();
     this.enemies.dispose();
     this.world.dispose();
+    for (const pass of this.composer?.passes || []) pass.dispose?.();
     this.composer?.dispose();
     this.renderer.dispose();
     if (this._envRenderTarget) this._envRenderTarget.dispose();

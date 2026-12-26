@@ -24,25 +24,27 @@ export function createMaterials(renderer) {
     map: concrete.map,
     bumpMap: concrete.bumpMap,
     bumpScale: 0.055,
-    color: 0x737a7e,
-    roughness: 0.82,
-    metalness: 0.14,
+    color: 0x9da6aa,
+    roughnessMap: concrete.roughnessMap,
+    roughness: 0.88,
+    metalness: 0.27,
   });
 
   const floorDark = new THREE.MeshStandardMaterial({
     map: concrete.map,
     bumpMap: concrete.bumpMap,
     bumpScale: 0.04,
-    color: 0x50565a,
-    roughness: 0.88,
-    metalness: 0.1,
+    color: 0x626f78,
+    roughnessMap: concrete.roughnessMap,
+    roughness: 0.76,
+    metalness: 0.34,
   });
 
   const wall = new THREE.MeshStandardMaterial({
     map: metal.map,
     bumpMap: metal.bumpMap,
     bumpScale: 0.035,
-    color: 0x798189,
+    color: 0x8b9aa6,
     roughness: 0.58,
     metalness: 0.68,
   });
@@ -51,25 +53,25 @@ export function createMaterials(renderer) {
     map: metal.map,
     bumpMap: metal.bumpMap,
     bumpScale: 0.03,
-    color: 0x4d555a,
+    color: 0x697583,
     roughness: 0.68,
     metalness: 0.55,
   });
 
   const steel = new THREE.MeshStandardMaterial({
-    color: 0x2e353a,
+    color: 0x515e68,
     roughness: 0.42,
     metalness: 0.82,
   });
 
   const blackMetal = new THREE.MeshStandardMaterial({
-    color: 0x14191d,
+    color: 0x202930,
     roughness: 0.48,
     metalness: 0.75,
   });
 
   const darkPanel = new THREE.MeshStandardMaterial({
-    color: 0x1d2429,
+    color: 0x353f49,
     roughness: 0.72,
     metalness: 0.32,
   });
@@ -77,13 +79,13 @@ export function createMaterials(renderer) {
   // Level-specific palettes stay within the same industrial value range so
   // new operations read as different places, not a different game.
   const containerRust = new THREE.MeshStandardMaterial({
-    color: 0x4b342b,
+    color: 0x954635,
     roughness: 0.74,
     metalness: 0.38,
   });
 
   const containerBlue = new THREE.MeshStandardMaterial({
-    color: 0x233843,
+    color: 0x305873,
     roughness: 0.7,
     metalness: 0.44,
   });
@@ -98,25 +100,25 @@ export function createMaterials(renderer) {
     map: concrete.map,
     bumpMap: concrete.bumpMap,
     bumpScale: 0.035,
-    color: 0x8d9699,
+    color: 0xb4b7b6,
     roughness: 0.86,
     metalness: 0.08,
   });
 
   const sand = new THREE.MeshStandardMaterial({
-    color: 0x8b7558,
+    color: 0xb19473,
     roughness: 0.96,
     metalness: 0.02,
   });
 
   const sandbag = new THREE.MeshStandardMaterial({
-    color: 0x65573f,
+    color: 0x947953,
     roughness: 0.95,
     metalness: 0.02,
   });
 
   const snow = new THREE.MeshStandardMaterial({
-    color: 0xc6d7db,
+    color: 0x95adbd,
     roughness: 0.92,
     metalness: 0.03,
   });
@@ -130,7 +132,10 @@ export function createMaterials(renderer) {
   });
 
   const labPanel = new THREE.MeshStandardMaterial({
-    color: 0x9eadaf,
+    map: metal.map,
+    bumpMap: metal.bumpMap,
+    bumpScale: 0.022,
+    color: 0xc2d3db,
     roughness: 0.5,
     metalness: 0.32,
   });
@@ -139,8 +144,9 @@ export function createMaterials(renderer) {
     map: concrete.map,
     bumpMap: concrete.bumpMap,
     bumpScale: 0.025,
-    color: 0x7d8c8e,
-    roughness: 0.7,
+    color: 0xa5b7bd,
+    roughnessMap: concrete.roughnessMap,
+    roughness: 0.68,
     metalness: 0.18,
   });
 

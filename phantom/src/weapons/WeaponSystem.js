@@ -461,7 +461,7 @@ export class WeaponSystem {
       ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld)
       : this._tmp.copy(this._direction).negate().clone();
     this.effects.impact(hit.point, normal, weapon.id);
-    this.audio.impact(this._panForPosition(hit.point));
+    this.audio.impact(this._panForPosition(hit.point), hit.object.material?.metalness > .35, hit.distance);
     if (this.callbacks.onWorldHit) this.callbacks.onWorldHit(hit);
   }
 

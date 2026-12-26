@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { cargoPlate } from './SiteDetails.js';
+import { lightFacility } from './ArtDirection.js';
 import { randomRange } from '../utils/math.js';
 import { canReach } from '../utils/interact.js';
 import { getLevel } from '../levels/catalog.js';
@@ -77,9 +79,10 @@ export class World {
     this.menuCamera = new THREE.Vector3(...camera.position);
     this.menuTarget = new THREE.Vector3(...camera.target);
 
+    lightFacility(this);
     this._batchStaticGeometry();
 
-    if (quality === 'low') this.setShadows(false);
+    this.setQuality(quality);
   }
 
   _buildSite09() {
@@ -290,6 +293,16 @@ export class World {
 
   addWall({ x, z, w, d, h = 6, material = this.materials.wallDark, cap = true, light = false, name = 'wall' }) {
     const mesh = this.addBox({ x, z, w, d, h, material, name });
+    if (material.map === this.materials.textures.metal.map) {
+      const uv = mesh.geometry.attributes.uv;
+      // Compensate for the shared texture's 3 x 2 repeat on each box face.
+      for (let i = 0; i < uv.count; i++) {
+        const u = i < 8 ? d : w;
+        const v = i >= 8 && i < 16 ? d : h;
+        uv.setXY(i, uv.getX(i) * Math.max(1, Math.round(u / 2.4)) / 3,
+          uv.getY(i) * Math.max(1, Math.round(v / 2.5)) / 2);
+      }
+    }
     if (cap) {
       const capMesh = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.1, d + 0.08), this.materials.steel);
       capMesh.position.set(x, h + 0.05, z);
@@ -312,6 +325,12 @@ export class World {
 
   addFloorPanel(x, z, w, d, material = this.materials.floorDark) {
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), material);
+    if (material.map === this.materials.textures.concrete.map) {
+      const uv = mesh.geometry.attributes.uv;
+      for (let i = 0; i < uv.count; i++) {
+        uv.setXY(i, uv.getX(i) * w / 36, uv.getY(i) * d / 41);
+      }
+    }
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.set(x, 0.012, z);
     mesh.receiveShadow = true;
@@ -328,6 +347,20 @@ export class World {
   }
 
   addHazardStrip(x, z, w, d, rotationY = 0, y = 0.02) {
+    // Wide entry lanes use inset edge markings, leaving the deck exposed.
+    if (d > 4 && w > 2) {
+      const lane = new THREE.Group();
+      lane.position.set(x,y,z);
+      lane.rotation.y = rotationY;
+      for (const side of [-1,1]) {
+        const edge = new THREE.Mesh(new THREE.PlaneGeometry(d,.22), this.materials.hazardStripe);
+        edge.rotation.set(-Math.PI/2,0,Math.PI/2);
+        edge.position.x = side*(w/2-.11);
+        lane.add(edge);
+      }
+      this.root.add(lane);
+      return lane;
+    }
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), this.materials.hazardStripe);
     mesh.rotation.x = -Math.PI / 2;
     mesh.rotation.z = rotationY;
@@ -456,7 +489,7 @@ export class World {
     this.scene.fog = new THREE.FogExp2(fogColor, fogDensity);
 
     if (!particles) return;
-    const count = Math.round((this.quality === 'low' ? 0.45 : 1) * (particles.count || 500));
+    const count = particles.count || 500;
     const positions = new Float32Array(count * 3);
     const seeds = new Float32Array(count * 2);
     const bounds = particles.bounds;
@@ -658,6 +691,22 @@ export class World {
     header.position.set(0, height - 0.18, 0);
     header.castShadow = true;
     group.add(header);
+    for (const side of [-1, 1]) {
+      for (const y of [.38, height-.53]) {
+        const boot = new THREE.Mesh(new THREE.BoxGeometry(.39,.64,.47),m.steel);
+        boot.position.set(side*width/2,y,0);
+        group.add(boot);
+        const band = new THREE.Mesh(new THREE.BoxGeometry(.405,.09,.49),m.blackMetal);
+        band.position.set(side*width/2,y+.1,0);
+        group.add(band);
+      }
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(width*.18,.14,.4), m.blackMetal);
+      cap.position.set(side*width*.38,height-.18,0);
+      group.add(cap);
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(width*.11,.044,.41), m.amber);
+      lamp.position.copy(cap.position);
+      group.add(lamp);
+    }
 
     const topLight = new THREE.Mesh(new THREE.BoxGeometry(width * 0.52, 0.03, 0.04), m.cyanSoft);
     topLight.position.set(0, height - 0.39, 0.2);
@@ -748,7 +797,8 @@ export class World {
     const shell = new THREE.Mesh(
       shellGeo,
       new THREE.MeshStandardMaterial({
-        color: 0x202a30,
+        color: 0x152733,
+        depthWrite: false,
         metalness: 0.85,
         roughness: 0.28,
         transparent: true,
@@ -1083,7 +1133,7 @@ export class World {
       return spot;
     };
 
-    this.mainSpot = makeSpot(0, 8.2, 18, 0, 16, 0xb9e4ed, 590, 0.82, false);
+    this.mainSpot = makeSpot(0, 8.2, 18, 0, 16, 0xe0f4ff, 390, 0.82, false);
     this.centralSpot = makeSpot(0, 8.3, 2, 0, -1, 0x98d8e7, 380, 0.85, false);
     this.commandSpot = makeSpot(0, 7.9, -22, 0, -25, 0x8ebcff, 450, 0.75, false);
     this.westLight = new THREE.PointLight(0x5edcf2, 34, 18, 1.8);
@@ -1096,7 +1146,7 @@ export class World {
     this.addSceneLight(this.warningLight);
 
     // Glow sprites reinforce the emissive fixtures without extra real lights.
-    const glowTexture = createGlowTexture();
+    const glowTexture = this._glowTexture ??= createGlowTexture();
     this.glowMaterial = new THREE.SpriteMaterial({
       map: glowTexture,
       color: 0x7fe9ff,
@@ -1127,7 +1177,7 @@ export class World {
     this.scene.fog = new THREE.FogExp2(0x05090c, 0.0165);
     this.scene.background = new THREE.Color(0x04070a);
 
-    const count = this.quality === 'low' ? 260 : 680;
+    const count = 680;
     const positions = new Float32Array(count * 3);
     const seeds = new Float32Array(count * 2);
     for (let i = 0; i < count; i += 1) {
@@ -1483,7 +1533,7 @@ export class World {
     const beaconMaterial = new THREE.MeshBasicMaterial({
       color: 0xff8a38,
       transparent: true,
-      opacity: 0.012,
+      opacity: 0.038,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
@@ -1584,9 +1634,7 @@ export class World {
 
     // One warm point light at the landing area makes the physical pad feel like
     // a lit destination. Skipped on the LOW preset to protect integrated GPUs.
-    const padLight = this.quality === 'low'
-      ? null
-      : this.addSceneLight(new THREE.PointLight(0xffab4a, 0, 18, 2));
+    const padLight = this.addSceneLight(new THREE.PointLight(0xffab4a, 0, 18, 2));
     if (padLight) padLight.position.set(definition.x, 2.4, definition.z);
 
     const pylons = [];
@@ -2448,6 +2496,17 @@ export class World {
     body.receiveShadow = true;
     group.add(body);
 
+    for (const side of [-1, 1]) {
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(w+.022, h*.072, d+.022), m.steel);
+      frame.position.y = h*(.5 + side*.42);
+      group.add(frame);
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(w*.09, h*.88, d+.03), m.blackMetal);
+      strap.position.set(side*w*.39, h*.5, 0);
+      group.add(strap);
+      const latch = new THREE.Mesh(new THREE.BoxGeometry(w*.12, h*.14, d+.05), m.steel);
+      latch.position.set(side*w*.39, h*.77, 0);
+      group.add(latch);
+    }
     const bandMat = m.steel;
     for (const side of [-1, 1]) {
       const band = new THREE.Mesh(new THREE.BoxGeometry(w * 0.98, 0.055, d * 0.12), bandMat);
@@ -2459,7 +2518,7 @@ export class World {
     verticalBand.position.set(w * 0.32, h / 2, d / 2 + 0.005);
     group.add(verticalBand);
 
-    const label = new THREE.Mesh(new THREE.BoxGeometry(w * 0.3, h * 0.16, 0.01), m.amber);
+    const label = new THREE.Mesh(new THREE.BoxGeometry(w * 0.23, h * 0.046, 0.01), m.amber);
     label.position.set(-w * 0.16, h * 0.66, d / 2 + 0.006);
     label.material = m.amber;
     group.add(label);
@@ -2496,6 +2555,17 @@ export class World {
     plate.receiveShadow = true;
     group.add(plate);
 
+    for (const side of [-1, 1]) {
+      const end = new THREE.Mesh(new THREE.BoxGeometry(.09, .69, .25), m.blackMetal);
+      end.position.set(side*(width/2-.04), .72, 0);
+      group.add(end);
+      const marker = new THREE.Mesh(new THREE.BoxGeometry(.016, .065, .18), m.amber);
+      marker.position.set(side*(width/2+.008), .94, 0);
+      group.add(marker);
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(.2, .74, .26), m.darkPanel);
+      strap.position.set(side*(width/2-.26), .72, 0);
+      group.add(strap);
+    }
     const band = new THREE.Mesh(new THREE.BoxGeometry(width * 0.86, 0.08, 0.235), m.hazardStripe);
     band.position.y = 0.58;
     group.add(band);
@@ -2569,23 +2639,31 @@ export class World {
     body.receiveShadow = true;
     group.add(body);
 
-    // Corrugated ribs.
-    const ribGeo = new THREE.BoxGeometry(w * 0.02, h * 0.92, 0.04);
-    for (let i = 0; i < 9; i += 1) {
-      const rib = new THREE.Mesh(ribGeo, this.materials.wallDark);
-      rib.position.set(-w * 0.405 + (i / 8) * w * 0.81, h / 2, d / 2 + 0.025);
-      group.add(rib);
+    const m = this.materials;
+    const placard = cargoPlate(this,x,z,y,w,h);
+    const trim = (mat, px, py, pz, width, height, depth) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), mat);
+      mesh.position.set(px, py, pz);
+      group.add(mesh);
+    };
+    for (let i = 1; i < 18; i++) {
+      trim(body.material, w*(i/18-.5), h/2, 0, w*.022, h*.94, d+.086);
     }
-
-    const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(w * 0.86, h * 0.82, 0.06), this.materials.blackMetal);
-    doorFrame.position.set(0, h / 2, d / 2 + 0.045);
-    group.add(doorFrame);
-    const hazardBand = new THREE.Mesh(new THREE.BoxGeometry(w * 0.88, 0.18, 0.07), this.materials.hazardStripe);
-    hazardBand.position.set(0, h * 0.2, d / 2 + 0.08);
-    group.add(hazardBand);
-    const idLight = new THREE.Mesh(new THREE.BoxGeometry(w * 0.22, 0.06, 0.02), this.materials.amber);
-    idLight.position.set(w * 0.24, h * 0.78, d / 2 + 0.09);
-    group.add(idLight);
+    for (const side of [-1, 1]) {
+      trim(m.steel, 0, h*(.5+side*.47), 0, w+.04, h*.06, d+.12);
+      trim(m.blackMetal, side*(w/2-.06), h/2, 0, .14, h-.04, d+.13);
+      for (const t of [-1,1]) {
+        trim(m.darkPanel, side*w/2, h/2, t*d*.23, .07, h*.85, d*.445);
+        trim(m.steel, side*(w/2+.05), h/2, t*d*.18, .05, h*.9, .056);
+      }
+      trim(m.blackMetal, w*.26, h*.62, side*(d/2+.06), w*.28, h*.38, .036);
+      trim(m.amber, w*.26, h*.843, side*(d/2+.07), w*.21, .036, .04);
+      trim(m.hazardStripe, 0, h*.18, side*(d/2+.055), w*.95, .105, .02);
+      const label = side === 1 ? placard : placard.clone();
+      label.position.set(w*.26, h*.62, side*(d/2+.082));
+      label.rotation.y = side < 0 ? Math.PI : 0;
+      group.add(label);
+    }
 
     const cos = Math.abs(Math.cos(rotation));
     const sin = Math.abs(Math.sin(rotation));
@@ -2645,18 +2723,25 @@ export class World {
     lens.position.set(x, y + 0.1, z);
     this.root.add(lens);
 
+    const shaft = new THREE.CylinderGeometry(0.24, 3.6, 7.2, 32, 8, true);
+    const colors = [];
+    const uv = shaft.attributes.uv;
+    for (let i=0; i<uv.count; i++) colors.push(1, 1, 1, uv.getY(i) ** 3);
+    shaft.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
     const cone = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.24, 3.6, 7.2, 20, 1, true),
+      shaft,
       new THREE.MeshBasicMaterial({
         color: 0x9fdde9,
         transparent: true,
-        opacity: 0.012,
+        opacity: 0.042,
+        vertexColors: true,
         side: THREE.DoubleSide,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       }),
     );
     cone.position.set(x, y - 3.5, z);
+    this.ownedAssets.push({ material: cone.material });
     this.root.add(cone);
   }
 
@@ -2757,12 +2842,30 @@ export class World {
   /* Runtime                                                            */
   /* ------------------------------------------------------------------ */
 
-  setShadows(enabled) {
-    // One shadow-casting light keeps the industrial silhouettes readable
-    // without doubling shadow passes across the whole facility.
-    this.directional.castShadow = enabled;
-    if (this.mainSpot) this.mainSpot.castShadow = false;
-    this.renderer.shadowMap.enabled = enabled;
+  setQuality(quality) {
+    this.quality = quality;
+    const low = quality === 'low';
+    const resolution = quality === 'high' ? 1024 : 512;
+    // Shadow targets are allocated lazily. Changing mapSize alone leaves
+    // the existing GL allocation in place.
+    for (const light of this.sceneLights) {
+      if (!light.shadow) continue;
+      light.castShadow = light === this.directional && !low;
+      const shadow = light.shadow;
+      if (!light.castShadow || shadow.mapSize.x !== resolution) {
+        shadow.dispose();
+        shadow.map = shadow.mapPass = null;
+      }
+      shadow.mapSize.set(resolution, resolution);
+    }
+    this.renderer.shadowMap.enabled = !low;
+    if (this.extractionZone?.padLight) this.extractionZone.padLight.visible = !low;
+    for (const field of [this._dustData, this._particleField]) {
+      if (!field) continue;
+      const max = field.positions.length / 3;
+      field.count = low ? (field === this._dustData ? 260 : Math.round(max * .45)) : max;
+      (field.points || this._dust).geometry.setDrawRange(0, field.count);
+    }
   }
 
   update(dt, elapsed) {
@@ -2911,15 +3014,28 @@ export class World {
     this.root.traverse((object) => {
       if (object.geometry) object.geometry.dispose();
     });
-    for (const light of this.sceneLights) this.scene.remove(light);
+    for (const light of this.sceneLights) {
+      this.scene.remove(light);
+      light.shadow?.dispose();
+    }
     this.sceneLights.length = 0;
     for (const { material, texture } of this.ownedAssets) {
       texture?.dispose();
       material?.dispose();
     }
-    this.ownedAssets.length = 0;
     this.scene.fog = null;
     this.scene.background = null;
+    // Clones and one-off materials belong to this world. Never dispose a
+    // palette texture via a cloned material sharing the same map.
+    const palette = new Set([...Object.values(this.materials),
+      ...this.materials.screens, ...Object.values(this.materials.signs)]);
+    const privateMaterials = new Set();
+    this.root.traverse(({ material }) => {
+      if (material && !palette.has(material)) privateMaterials.add(material);
+    });
+    for (const { material } of this.ownedAssets) privateMaterials.delete(material);
+    this.ownedAssets.length = 0;
+    for (const material of privateMaterials) material.dispose();
     this._glowTexture?.dispose();
     this._glowTexture = null;
   }

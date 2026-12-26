@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { coating, optic, outfit } from './Finish.js';
 import { clamp, damp, lerp } from '../utils/math.js';
 
 function makeStarTexture() {
@@ -53,13 +54,14 @@ function makeLabelTexture(title, sub) {
   ctx.lineWidth = 2;
   ctx.strokeRect(1, 1, 254, 62);
   ctx.fillStyle = '#dff8ff';
-  ctx.font = '600 25px monospace';
-  ctx.fillText(title, 13, 30);
+  ctx.font = 'bold 34px monospace';
+  ctx.fillText(title, 12, 35);
   ctx.fillStyle = 'rgba(107,231,255,0.8)';
-  ctx.font = '11px monospace';
-  ctx.fillText(sub, 14, 48);
+  ctx.font = 'bold 15px monospace';
+  ctx.fillText(sub, 14, 55);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
   return texture;
 }
 
@@ -90,7 +92,7 @@ export class WeaponModel {
     this._createMaterials();
 
     this.rig = new THREE.Group();
-    this.rig.position.set(0.46, -0.35, -0.7);
+    this.rig.position.set(0.409, -0.328, -0.637);
     this.rig.scale.setScalar(0.88);
     this.scene.add(this.rig);
 
@@ -104,18 +106,18 @@ export class WeaponModel {
     this._batchWeapon(this.pistol);
     this.models = {
       rifle: {
-        hip: new THREE.Vector3(0.46, -0.35, -0.7),
+        hip: new THREE.Vector3(0.409, -0.328, -0.637),
         ads: new THREE.Vector3(0.0, -0.167, -0.56),
-        hipRot: new THREE.Euler(-0.015, -0.065, 0.02),
+        hipRot: new THREE.Euler(-0.015, 0.074, -0.052),
         adsRot: new THREE.Euler(0, 0, 0),
         muzzle: this.rifle.userData.muzzle,
         magazine: this.rifle.userData.magazine,
         sightDot: this.rifle.userData.sightDot,
       },
       pistol: {
-        hip: new THREE.Vector3(0.36, -0.31, -0.6),
+        hip: new THREE.Vector3(0.31, -0.238, -0.47),
         ads: new THREE.Vector3(0.0, -0.101, -0.47),
-        hipRot: new THREE.Euler(-0.01, -0.09, 0.02),
+        hipRot: new THREE.Euler(-0.01, 0.095, -0.072),
         adsRot: new THREE.Euler(0, 0, 0),
         muzzle: this.pistol.userData.muzzle,
         magazine: this.pistol.userData.magazine,
@@ -157,6 +159,8 @@ export class WeaponModel {
     };
     excludeTree(group.userData.magazine);
     excludeTree(group.userData.sightDot);
+    excludeTree(group.userData.reticle);
+    excludeTree(group.userData.support);
 
     const inverseGroup = group.matrixWorld.clone().invert();
     const batches = new Map();
@@ -216,6 +220,7 @@ export class WeaponModel {
     this.scene.add(key);
 
     const rim = new THREE.PointLight(0x62d9f2, 12, 3.2, 2);
+    this.rim = rim;
     rim.position.set(0.9, 0.4, -0.6);
     this.scene.add(rim);
 
@@ -225,11 +230,14 @@ export class WeaponModel {
   }
 
   _createMaterials() {
+    const map = coating();
     this.mat = {
-      body: new THREE.MeshStandardMaterial({ color: 0x343c42, roughness: 0.36, metalness: 0.82 }),
-      bodyDark: new THREE.MeshStandardMaterial({ color: 0x1a2025, roughness: 0.46, metalness: 0.7 }),
-      polymer: new THREE.MeshStandardMaterial({ color: 0x171d22, roughness: 0.76, metalness: 0.18 }),
-      brushed: new THREE.MeshStandardMaterial({ color: 0x515b61, roughness: 0.38, metalness: 0.86 }),
+      shell: new THREE.MeshStandardMaterial({ map, color: 0xc2c2b3, roughness: .39, metalness: .41 }),
+      copper: new THREE.MeshStandardMaterial({ map, color: 0xed661a, roughness: .36, metalness: .55 }),
+      body: new THREE.MeshStandardMaterial({ map, color: 0x52616b, roughness: 0.36, metalness: 0.82 }),
+      bodyDark: new THREE.MeshStandardMaterial({ map, color: 0x26303b, roughness: 0.46, metalness: 0.7 }),
+      polymer: new THREE.MeshStandardMaterial({ map, color: 0x191f24, roughness: 0.76, metalness: 0.18 }),
+      brushed: new THREE.MeshStandardMaterial({ map, color: 0x808d97, roughness: 0.38, metalness: 0.86 }),
       cyan: new THREE.MeshStandardMaterial({
         color: 0x071217,
         emissive: 0x65e9ff,
@@ -249,7 +257,7 @@ export class WeaponModel {
       glass: new THREE.MeshBasicMaterial({
         color: 0x72e6ff,
         transparent: true,
-        opacity: 0.28,
+        opacity: 0.12,
         side: THREE.DoubleSide,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
@@ -370,39 +378,24 @@ export class WeaponModel {
     const sightFrame = new THREE.Group();
     sightFrame.position.set(0, 0.19, -0.13);
     group.add(sightFrame);
-    const left = new THREE.Mesh(new THREE.BoxGeometry(0.013, 0.095, 0.016), this.mat.brushed);
-    left.position.x = -0.052;
-    sightFrame.add(left);
-    const right = left.clone();
-    right.position.x = 0.052;
-    sightFrame.add(right);
-    const top = new THREE.Mesh(new THREE.BoxGeometry(0.117, 0.013, 0.016), this.mat.brushed);
-    top.position.y = 0.052;
-    sightFrame.add(top);
-    for (const side of [-1, 1]) {
-      const outline = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.088, 0.005), this.mat.cyan);
-      outline.position.set(side * 0.062, 0, 0.002);
-      sightFrame.add(outline);
-    }
-    const topOutline = new THREE.Mesh(new THREE.BoxGeometry(0.118, 0.005, 0.005), this.mat.cyan);
-    topOutline.position.set(0, 0.061, 0.002);
-    sightFrame.add(topOutline);
-    const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.084, 0.084), this.mat.glass);
-    glass.position.set(0, 0, 0.002);
-    sightFrame.add(glass);
+    optic(sightFrame, this.mat, false);
+    const support = outfit(this, group, false);
+    support.userData.home = support.position.clone();
+    this._batchWeapon(support);
+    const reticle = sightFrame.getObjectByName('aim-ring');
     const sightDot = new THREE.Mesh(new THREE.CircleGeometry(0.005, 12), this.mat.dot);
     sightDot.position.set(0, 0, 0.006);
     sightFrame.add(sightDot);
 
     // Side identification plate and luminous accents.
     const label = new THREE.Mesh(new THREE.PlaneGeometry(0.155, 0.039), this.mat.label);
-    label.position.set(0.0665, -0.026, -0.16);
-    label.rotation.y = Math.PI / 2;
+    label.position.set(-0.076, -0.014, -0.195);
+    label.rotation.y = -Math.PI / 2;
     group.add(label);
 
     for (const side of [-1, 1]) {
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.018, 0.18), this.mat.cyan);
-      strip.position.set(side * 0.066, -0.038, -0.3);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.006, 0.15), this.mat.cyan);
+      strip.position.set(side * 0.067, -0.048, -0.28);
       group.add(strip);
     }
 
@@ -431,7 +424,10 @@ export class WeaponModel {
     muzzle.position.set(0, 0.002, -0.865);
     group.add(muzzle);
 
-    group.userData = { muzzle, magazine, sightDot };
+    magazine.userData.home = magazine.position.clone();
+    sightDot.visible = false;
+    if (reticle) reticle.visible = false;
+    group.userData = { muzzle, magazine, sightDot, reticle, support };
     return group;
   }
 
@@ -480,44 +476,65 @@ export class WeaponModel {
     const sightFrame = new THREE.Group();
     sightFrame.position.set(0, 0.115, -0.14);
     group.add(sightFrame);
-    const left = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.06, 0.014), this.mat.brushed);
-    left.position.x = -0.035;
-    sightFrame.add(left);
-    const right = left.clone();
-    right.position.x = 0.035;
-    sightFrame.add(right);
-    const top = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.01, 0.014), this.mat.brushed);
-    top.position.y = 0.03;
-    sightFrame.add(top);
-    const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.055, 0.05), this.mat.glass);
-    glass.position.z = 0.001;
-    sightFrame.add(glass);
+    optic(sightFrame, this.mat, true);
+    const support = outfit(this, group, true);
+    support.userData.home = support.position.clone();
+    this._batchWeapon(support);
+    const reticle = sightFrame.getObjectByName('aim-ring');
     const sightDot = new THREE.Mesh(new THREE.CircleGeometry(0.0038, 10), this.mat.dot);
     sightDot.position.z = 0.006;
     sightFrame.add(sightDot);
 
     const label = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.028), this.mat.labelPistol);
-    label.position.set(0.0405, -0.02, -0.11);
-    label.rotation.y = Math.PI / 2;
+    label.position.set(-0.0445, 0.029, -0.145);
+    label.rotation.y = -Math.PI / 2;
     group.add(label);
 
     const accent = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.012, 0.11), this.mat.cyan);
-    accent.position.set(0.0405, -0.05, -0.14);
+    accent.position.set(-0.035, -0.05, -0.14);
     group.add(accent);
 
     const muzzle = new THREE.Object3D();
     muzzle.position.set(0, 0.03, -0.365);
     group.add(muzzle);
 
-    group.userData = { muzzle, magazine, sightDot };
+    magazine.userData.home = magazine.position.clone();
+    sightDot.visible = false;
+    if (reticle) reticle.visible = false;
+    group.userData = { muzzle, magazine, sightDot, reticle, support };
     return group;
   }
 
   setWeapon(name) {
     if (!this.groups[name]) return;
     this.current = name;
+    this._positionHands(0);
+    this.groups[name].userData.sightDot.visible = false;
+    if (this.groups[name].userData.reticle) this.groups[name].userData.reticle.visible = false;
     this.rifle.visible = name === 'rifle';
     this.pistol.visible = name === 'pistol';
+  }
+
+  _positionHands(progress) {
+    const { support, magazine } = this.groups[this.current].userData;
+    const smooth = (a,b) => THREE.MathUtils.smoothstep(progress,a,b);
+    const grip = smooth(0,.16) - smooth(.57,.91);
+    // Seat the magazine on WeaponSystem's existing 52% insertion cue.
+    const travel = smooth(.16,.31) - smooth(.33,.52);
+    magazine.position.copy(magazine.userData.home);
+    magazine.position.y -= travel*.235;
+    magazine.position.x -= travel*.055;
+    magazine.rotation.z = travel*.12;
+    support.position.copy(support.userData.home);
+    const compact = this.current === 'pistol';
+    const target = this._handTarget ??= new THREE.Vector3();
+    target.copy(magazine.position);
+    target.x -= .052;
+    target.y -= compact ? .087 : .072;
+    support.position.lerp(target,grip);
+    support.position.x -= .09*grip*(1-grip)*4;
+    support.rotation.z = (compact ? -.6*(1-grip) : 0) + magazine.rotation.z;
+    support.visible = !compact || grip > 0;
   }
 
   triggerShot(kind) {
@@ -582,9 +599,9 @@ export class WeaponModel {
     // Reload motion.
     const reload = state.reloadProgress ?? 0;
     const reloadAmount = state.reloading ? Math.sin(clamp(reload, 0, 1) * Math.PI) : 0;
-    const reloadTilt = -reloadAmount * 0.58;
-    const reloadDrop = -reloadAmount * 0.08;
-    const reloadRoll = reloadAmount * 0.36;
+    const reloadTilt = reloadAmount * .15;
+    const reloadDrop = reloadAmount * .13;
+    const reloadRoll = -reloadAmount * .52;
 
     // Weapon swap dip.
     const swap = state.switchProgress ?? 0;
@@ -619,17 +636,14 @@ export class WeaponModel {
       dt,
     );
 
-    if (conf.magazine) {
-      const magPhase = reloadAmount;
-      conf.magazine.position.y = conf.magazine.userData.baseY ?? (conf.magazine.userData.baseY = conf.magazine.position.y);
-      conf.magazine.position.y = (conf.magazine.userData.baseY || 0) - magPhase * 0.28;
-      conf.magazine.rotation.z = magPhase * 0.18;
-    }
+    this._positionHands(state.reloading ? reload : 0);
 
     if (conf.sightDot) {
-      const pulse = 0.72 + Math.sin(this.time * 3) * 0.14;
-      conf.sightDot.material = conf.sightDot.material;
-      conf.sightDot.scale.setScalar(pulse);
+      const aligned = this.adsProgress > .91 && !state.reloading && swapAmount < .05;
+      conf.sightDot.visible = aligned;
+      const ring = this.groups[this.current].userData.reticle;
+      if (ring) ring.visible = aligned;
+      conf.sightDot.scale.setScalar(.76);
     }
 
     // Flash.

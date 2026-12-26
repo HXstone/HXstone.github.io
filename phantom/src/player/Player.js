@@ -235,7 +235,7 @@ export class Player {
       const stepInterval = this.sprinting ? 0.34 : 0.48;
       if (this.accumulatedTime - this.lastFootstep > stepInterval) {
         this.lastFootstep = this.accumulatedTime;
-        this.audio.footstep(this.sprinting);
+        this.audio.footstep(this.sprinting, this.position.y > .4);
       }
     }
 

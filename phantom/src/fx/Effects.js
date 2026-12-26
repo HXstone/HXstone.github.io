@@ -194,10 +194,9 @@ export class Effects {
     this.quality = quality;
     this.time = 0;
 
-    const sparkCount = quality === 'low' ? 260 : 620;
-    const smokeCount = quality === 'low' ? 90 : 180;
-    this.sparks = new ParticlePool(scene, sparkCount, THREE.AdditiveBlending, true);
-    this.smoke = new ParticlePool(scene, smokeCount, THREE.NormalBlending, false);
+    this.sparks = new ParticlePool(scene, 620, THREE.AdditiveBlending, true);
+    this.smoke = new ParticlePool(scene, 180, THREE.NormalBlending, false);
+    this.setQuality(quality);
 
     this._color = new THREE.Color();
     this._color2 = new THREE.Color();
@@ -210,6 +209,19 @@ export class Effects {
     this._createShells();
     this._createShockwaves();
     this._createMuzzleEffects();
+  }
+
+  setQuality(quality) {
+    this.quality = quality;
+    for (const pool of [this.sparks, this.smoke]) {
+      const limit = quality === 'low' ? (pool === this.sparks ? 260 : 90) : pool.particles.length;
+      if (pool.count !== limit) {
+        pool.reset();
+        pool.cursor = 0;
+        pool.count = limit;
+      }
+      pool.geometry.setDrawRange(0, limit);
+    }
   }
 
   _createTracers() {

@@ -30,7 +30,7 @@ export function createConcreteTexture(anisotropy = 4) {
   const { canvas: bumpCanvas, ctx: bctx } = canvas2d(size, size);
   const rand = mulberry32(9001);
 
-  ctx.fillStyle = '#6d7377';
+  ctx.fillStyle = '#a2a6a8';
   ctx.fillRect(0, 0, size, size);
   bctx.fillStyle = '#808080';
   bctx.fillRect(0, 0, size, size);
@@ -42,7 +42,7 @@ export function createConcreteTexture(anisotropy = 4) {
     const radius = 18 + rand() * 90;
     const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
     const dark = 45 + Math.floor(rand() * 25);
-    gradient.addColorStop(0, `rgba(${dark},${dark + 3},${dark + 5},${0.035 + rand() * 0.06})`);
+    gradient.addColorStop(0, `rgba(${dark},${dark + 3},${dark + 5},${0.055 + rand() * 0.12})`);
     gradient.addColorStop(1, 'rgba(50,54,57,0)');
     ctx.fillStyle = gradient;
     ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
@@ -59,7 +59,7 @@ export function createConcreteTexture(anisotropy = 4) {
     const x = rand() * size;
     const y = rand() * size;
     const value = 80 + Math.floor(rand() * 90);
-    const alpha = 0.03 + rand() * 0.1;
+    const alpha = 0.06 + rand() * 0.17;
     ctx.fillStyle = `rgba(${value},${value + 2},${value + 3},${alpha})`;
     const r = rand() * 1.7;
     ctx.fillRect(x, y, r, r);
@@ -101,7 +101,51 @@ export function createConcreteTexture(anisotropy = 4) {
   ctx.fillStyle = edge;
   ctx.fillRect(0, 3, size, 9);
 
+
+  // Burnished tracks and fine scoring catch the light at grazing angles.
+  const { canvas: gloss, ctx: g } = canvas2d(size, size);
+  g.fillStyle = '#dadada';
+  g.fillRect(0, 0, size, size);
+  for (let i = 0; i < 85; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const r = 6 + rand() * 90;
+    const patch = g.createRadialGradient(x, y, 0, x, y, r);
+    patch.addColorStop(0, 'rgba(55,55,55,.46)');
+    patch.addColorStop(1, 'rgba(55,55,55,0)');
+    g.fillStyle = patch;
+    g.fillRect(x-r, y-r, 2*r, 2*r);
+  }
+  for (let i = 0; i < 750; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    ctx.fillStyle = rand() < .5 ? '#ffffff30' : '#15161647';
+    ctx.fillRect(x, y, .7, rand() ** 5 * 58 + 1);
+    g.fillStyle = '#ffffff55';
+    g.fillRect(x, y, 1, rand() * 44);
+  }
+  for (const x of [0, 256]) {
+    for (const y of [0, 256]) {
+      ctx.strokeStyle = '#252e31aa';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 4, y + 4, 249, 249);
+      ctx.strokeStyle = '#e5edef85';
+      ctx.strokeRect(x + 6, y + 6, 245, 245);
+      for (const dx of [15, 242]) for (const dy of [15, 242]) {
+        ctx.fillStyle = '#323a40';
+        ctx.fillRect(x + dx - 2, y + dy - 2, 5, 5);
+        bctx.fillStyle = '#202020';
+        bctx.fillRect(x + dx - 2, y + dy - 2, 5, 5);
+      }
+      for (let k = 0; k < 7; k++) {
+        ctx.fillStyle = '#363c42';
+        ctx.fillRect(x + 104 + k * 8, y + 12, 4, 9);
+      }
+    }
+  }
+
   return {
+    roughnessMap: finishTexture(gloss, { repeat: [7, 8], srgb: false, anisotropy }),
     map: finishTexture(canvas, { repeat: [7, 8], anisotropy }),
     bumpMap: finishTexture(bumpCanvas, { repeat: [7, 8], srgb: false, anisotropy }),
   };
@@ -117,9 +161,9 @@ export function createMetalTexture(anisotropy = 4) {
   const rand = mulberry32(4407);
 
   const base = ctx.createLinearGradient(0, 0, size, size);
-  base.addColorStop(0, '#62686c');
-  base.addColorStop(0.45, '#555c61');
-  base.addColorStop(1, '#60666a');
+  base.addColorStop(0, '#c9cdd1');
+  base.addColorStop(0.45, '#939ca3');
+  base.addColorStop(1, '#c0c4c9');
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, size, size);
   bctx.fillStyle = '#808080';
@@ -168,6 +212,25 @@ export function createMetalTexture(anisotropy = 4) {
   bctx.fillStyle = 'rgba(32,32,32,0.8)';
   bctx.fillRect(0, 0, size, 3);
   bctx.fillRect(0, 0, 3, size);
+
+  // Pressed recesses, inspection latch and a gasket around each sheet.
+  for (const c of [ctx, bctx]) {
+    c.strokeStyle = c === ctx ? '#2a3438ac' : '#303030';
+    c.lineWidth = 5;
+    c.beginPath();
+    c.moveTo(68, 34);
+    for (const [x,y] of [[445,34],[478,67],[478,448],[448,478],[66,478],[34,446],[34,68]]) c.lineTo(x,y);
+    c.closePath();
+    c.stroke();
+    c.fillStyle = '#313940';
+    c.fillRect(205, 447, 102, 28);
+    c.fillStyle = '#899497';
+    c.fillRect(217, 449, 78, 14);
+    for (let i = 0; i < 9; i++) {
+      c.fillStyle = '#2e3439b5';
+      c.fillRect(65 + 14*i, 64, 8, 28);
+    }
+  }
 
   // Rivets / bolts.
   const rivet = (x, y) => {

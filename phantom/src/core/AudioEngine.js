@@ -1,4 +1,5 @@
-import { clamp, randomRange } from '../utils/math.js';
+import { roomImpulse, spaceFor } from './Acoustics.js';
+import { clamp, mulberry32, randomRange } from '../utils/math.js';
 
 /**
  * Fully procedural audio. Nothing is fetched, so the game remains portable
@@ -8,6 +9,9 @@ import { clamp, randomRange } from '../utils/math.js';
 export class AudioEngine {
   constructor() {
     this.ctx = null;
+    this.room = spaceFor('site-09');
+    this.random = mulberry32(0x21de);
+    this.stepSide = 1;
     this.master = null;
     this.comp = null;
     this.ambientGain = null;
@@ -167,6 +171,8 @@ export class AudioEngine {
     droneB.connect(droneBMix);
     droneBMix.connect(droneFilter);
     droneFilter.connect(droneGain);
+    this.motor = droneA;
+    this.harmonic = droneB;
     droneA.start();
     droneB.start();
 
@@ -181,6 +187,8 @@ export class AudioEngine {
     rumble.connect(rumbleFilter);
     rumbleFilter.connect(rumbleGain);
     rumbleGain.connect(this.ambientGain);
+    this.air = rumbleFilter;
+    this.airGain = rumbleGain;
     rumble.start();
 
     // Slow wandering resonance, like a distant ventilation system.
@@ -192,69 +200,111 @@ export class AudioEngine {
     sweep.connect(sweepGain);
     sweepGain.connect(droneFilter.frequency);
     sweep.start();
+    this.reverb = ctx.createConvolver();
+    this.reverb.normalize = false;
+    this.damping = ctx.createBiquadFilter();
+    this.send = ctx.createGain();
+    this.bus('sfx').connect(this.damping).connect(this.reverb).connect(this.send).connect(this.master);
+    this._tuneRoom();
+  }
+
+  setSpace(level) {
+    if (this.level === level) return;
+    this.level = level;
+    this.room = spaceFor(level);
+    if (this.reverb) this._tuneRoom();
+  }
+
+  _tuneRoom() {
+    const { room, ctx } = this;
+    this.reverb.buffer = roomImpulse(ctx, room);
+    this.damping.frequency.value = room.cutoff;
+    this.send.gain.value = room.wet;
+    this.motor.frequency.setTargetAtTime(room.motor, ctx.currentTime, .23);
+    this.harmonic.frequency.setTargetAtTime(room.motor*1.51, ctx.currentTime, .23);
+    this.air.frequency.setTargetAtTime(room.air, ctx.currentTime, .35);
+    this.airGain.gain.setTargetAtTime(room.air > 400 ? .52 : .32, ctx.currentTime, .35);
+  }
+
+  // A contact is noisy across a range of frequencies. Short overlapping
+  // bands give the initial strike and the resonance different envelopes.
+  _contact(out, hz, q, peak, length, delay = 0, attack = .001) {
+    const ctx = this.ctx;
+    const start = ctx.currentTime + delay;
+    const noise = this._noiseSource();
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = hz * (.94 + this.random()*.12);
+    band.Q.value = q;
+    const envelope = ctx.createGain();
+    envelope.gain.setValueAtTime(0, start);
+    envelope.gain.linearRampToValueAtTime(peak, start + attack);
+    envelope.gain.exponentialRampToValueAtTime(.00001, start + length);
+    noise.connect(band).connect(envelope).connect(out);
+    noise.start(start, this.random()*1.8);
+    noise.stop(start + length + .004);
+  }
+
+  _thump(out, hz, peak, length, delay = 0) {
+    const ctx = this.ctx;
+    const t = ctx.currentTime + delay;
+    const source = ctx.createOscillator();
+    const gain = ctx.createGain();
+    source.frequency.setValueAtTime(hz*(.97 + this.random()*.06), t);
+    source.frequency.exponentialRampToValueAtTime(hz*.36, t + length*.52);
+    gain.gain.setValueAtTime(0,t);
+    gain.gain.linearRampToValueAtTime(peak,t+.002);
+    gain.gain.exponentialRampToValueAtTime(.00001,t+length);
+    source.connect(gain).connect(out);
+    source.start(t);
+    source.stop(t+length+.005);
   }
 
   shoot(kind = 'rifle', pan = 0) {
     if (!this.ready) return;
-    const ctx = this.ctx;
-    const now = ctx.currentTime;
-    const isPistol = kind === 'pistol';
-    const output = this._panner(pan) || this.bus('sfx');
-
-    // Crack: filtered noise transient.
-    const noise = this._noiseSource();
-    const noiseFilter = ctx.createBiquadFilter();
-    noiseFilter.type = isPistol ? 'bandpass' : 'highpass';
-    noiseFilter.frequency.value = isPistol ? 1300 : 720;
-    noiseFilter.Q.value = 0.8;
-    const noiseGain = ctx.createGain();
-    noiseGain.gain.setValueAtTime(isPistol ? 0.62 : 0.45, now);
-    noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + (isPistol ? 0.13 : 0.09));
-    noise.connect(noiseFilter);
-    noiseFilter.connect(noiseGain);
-    noiseGain.connect(output);
-    noise.start(now);
-    noise.stop(now + 0.16);
-
-    // Body: descending mechanical thump.
-    const osc = ctx.createOscillator();
-    const oscGain = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(isPistol ? 170 : 125, now);
-    osc.frequency.exponentialRampToValueAtTime(isPistol ? 48 : 36, now + 0.13);
-    oscGain.gain.setValueAtTime(isPistol ? 0.5 : 0.36, now);
-    oscGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.17);
-    osc.connect(oscGain);
-    oscGain.connect(output);
-    osc.start(now);
-    osc.stop(now + 0.18);
-
-    // Metallic high-frequency ring.
-    const ring = ctx.createOscillator();
-    const ringGain = ctx.createGain();
-    ring.type = 'square';
-    ring.frequency.value = isPistol ? 940 : 620;
-    ringGain.gain.setValueAtTime(0.035, now);
-    ringGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
-    ring.connect(ringGain);
-    ringGain.connect(output);
-    ring.start(now);
-    ring.stop(now + 0.06);
+    const out = this._panner(pan);
+    const pistol = kind === 'pistol';
+    this._contact(out, pistol ? 3900 : 2750, .5, .76, .058);
+    this._contact(out, pistol ? 840 : 480, .68, .85, pistol ? .17 : .25, .002);
+    this._thump(out, pistol ? 185 : 139, pistol ? .28 : .39, pistol ? .135 : .19);
+    this._contact(out, 1860, 3.4, .19, .069, .031);
+    this._contact(out, 5040, 4.2, .12, .042, pistol ? .091 : .071);
+    // A short, off-centre metallic bounce after the action closes.
+    this._contact(this._panner(.55), 6230, 18, .069, .18, .24 + this.random()*.09);
   }
 
   reloadStart() {
-    this._click(0.06, 480, 0.08, 'sfx');
-    setTimeout(() => this._click(0.05, 330, 0.07, 'sfx'), 120);
+    if (!this.ready) return;
+    const out = this._panner(-.15);
+    this._contact(out, 2800, 2.1, .27, .07);
+    this._contact(out, 530, .8, .35, .14, .04);
+    this._contact(out, 915, .48, .13, .32, .12, .046);
   }
 
   reloadMag() {
-    this._click(0.1, 240, 0.11, 'sfx');
-    setTimeout(() => this._click(0.07, 410, 0.05, 'sfx'), 60);
+    if (!this.ready) return;
+    const out = this._panner(-.08);
+    this._thump(out, 211, .115, .12);
+    this._contact(out, 570, .62, .48, .12);
+    this._contact(out, 3400, 2, .25, .073, .018);
+    this._contact(out, 1460, 5, .21, .1, .046);
   }
 
   reloadEnd() {
-    this._click(0.09, 620, 0.05, 'sfx');
-    setTimeout(() => this._click(0.08, 760, 0.04, 'sfx'), 55);
+    if (!this.ready) return;
+    const out = this._panner(.1);
+    this._contact(out, 1700, .7, .24, .09);
+    this._contact(out, 640, 1, .29, .16, .04);
+    this._contact(out, 4400, 4, .18, .12, .047);
+  }
+
+  reinforcement(pan = 0) {
+    if (!this.ready) return;
+    const out = this._panner(pan, 'ui');
+    for (const delay of [0, .145]) {
+      this._contact(out, 2350, 7, .24, .12, delay);
+      this._thump(out, 440, .067, .085, delay);
+    }
   }
 
   _click(volume, frequency, duration, busName = 'ui') {
@@ -329,27 +379,13 @@ export class AudioEngine {
     });
   }
 
-  enemyShoot(pan = 0) {
+  enemyShoot(pan = 0, distance = 6) {
     if (!this.ready) return;
-    const ctx = this.ctx;
-    const t = ctx.currentTime;
-    const output = this._panner(pan) || this.bus('sfx');
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    const filter = ctx.createBiquadFilter();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(520, t);
-    osc.frequency.exponentialRampToValueAtTime(120, t + 0.18);
-    filter.type = 'bandpass';
-    filter.frequency.value = 800;
-    filter.Q.value = 1.2;
-    gain.gain.setValueAtTime(0.11, t);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
-    osc.connect(filter);
-    filter.connect(gain);
-    gain.connect(output);
-    osc.start(t);
-    osc.stop(t + 0.22);
+    const out = this._panner(pan);
+    const level = 1 / (1 + distance * .063);
+    this._contact(out, 3100 * level + 700, .6, .43*level, .1);
+    this._contact(out, 710, 1.2, .54*level, .21, .006);
+    this._thump(out, 285, .19*level, .18);
   }
 
   hurt(severity = 1) {
@@ -382,23 +418,26 @@ export class AudioEngine {
     noise.stop(t + 0.17);
   }
 
-  footstep(sprint = false) {
+  footstep(sprint = false, raised = false) {
     if (!this.ready) return;
-    const ctx = this.ctx;
-    const t = ctx.currentTime;
-    const noise = this._noiseSource();
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.value = sprint ? 260 : 180;
-    filter.Q.value = 0.8;
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(sprint ? 0.045 : 0.028, t);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
-    noise.connect(filter);
-    filter.connect(gain);
-    gain.connect(this.bus('sfx'));
-    noise.start(t);
-    noise.stop(t + 0.1);
+    const out = this._panner((this.stepSide *= -1)*.16);
+    const weight = (sprint ? 1.32 : 1) * (.92+.16*this.random());
+    const surface = raised ? 'metal' : this.room.floor;
+    this._thump(out, 128, .045*weight, .135);
+    this._contact(out, 245, .74, .32*weight, .18);
+    this._contact(out, 1240, .8, .075*weight, .16, .057, .014);
+    if (surface === 'metal') {
+      this._contact(out, 760, 6.8, .24*weight, .23, .014);
+      this._contact(out, 3260, 7, .055*weight, .08, .048);
+    } else if (surface !== 'hard') {
+      const wet = surface === 'wet';
+      const snow = surface === 'snow';
+      this._contact(out, wet ? 2250 : snow ? 910 : 1850, .46, .112*weight, .32, .01, .038);
+      for (let i=0; i<5; i++) {
+        this._contact(out, (wet ? 3100 : 1600)*(1+this.random()), wet ? 6 : 1,
+          .062*weight, .052, .023 + this.random()*.113);
+      }
+    }
   }
 
   jump() {
@@ -423,26 +462,17 @@ export class AudioEngine {
     noise.stop(t + 0.17);
   }
 
-  impact(pan = 0) {
+  impact(pan = 0, metal = false, distance = 4) {
     if (!this.ready) return;
-    const ctx = this.ctx;
-    const t = ctx.currentTime;
-    const output = this._panner(pan) || this.bus('sfx');
-    const noise = this._noiseSource();
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'highpass';
-    filter.frequency.value = 1900;
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.035, t);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
-    noise.connect(filter);
-    filter.connect(gain);
-    gain.connect(output);
-    noise.start(t);
-    noise.stop(t + 0.07);
+    const out = this._panner(pan);
+    const level = 1 / (1 + distance * .07);
+    const delay = Math.min(distance / 343, .14);
+    this._contact(out, 1100, .54, .23*level, .115, delay);
+    this._contact(out, metal ? 4100 : 2150, metal ? 9 : 1, .32*level, metal ? .26 : .095, delay+.005);
+    this._contact(out, metal ? 1220 : 680, metal ? 6 : .5, .18*level, .24, delay+.022);
   }
 
-  explosion(pan = 0) {
+  explosion(pan = 0, distance = 0) {
     if (!this.ready) return;
     const ctx = this.ctx;
     const t = ctx.currentTime;
@@ -454,7 +484,8 @@ export class AudioEngine {
     low.frequency.setValueAtTime(1600, t);
     low.frequency.exponentialRampToValueAtTime(120, t + 0.7);
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.28, t);
+    const level = 1 / (1 + distance*.048);
+    gain.gain.setValueAtTime(0.28*level, t);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.85);
     noise.connect(low);
     low.connect(gain);
@@ -467,7 +498,7 @@ export class AudioEngine {
     sub.type = 'sine';
     sub.frequency.setValueAtTime(72, t);
     sub.frequency.exponentialRampToValueAtTime(28, t + 0.5);
-    subGain.gain.setValueAtTime(0.24, t);
+    subGain.gain.setValueAtTime(0.24*level, t);
     subGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
     sub.connect(subGain);
     subGain.connect(output);
@@ -696,6 +727,7 @@ export class AudioEngine {
   /** Soft channel-open tick when a radio subtitle is delivered. */
   radioBeep() {
     if (!this.ready) return;
+    this._contact(this.bus('radio'), 1940, 1.4, .065, .135);
     this._click(0.022, 1320, 0.035, 'radio');
   }
 

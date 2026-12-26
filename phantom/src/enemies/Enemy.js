@@ -1,5 +1,7 @@
+import { listenerPan } from '../core/Acoustics.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { fitArmor } from './Armor.js';
 import { clamp, damp, dampAngle, randomRange } from '../utils/math.js';
 
 const STATE = {
@@ -82,31 +84,22 @@ function makeChargeTexture() {
   gradient.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, 96, 96);
+  ctx.strokeStyle = 'rgba(255,255,255,.94)';
+  ctx.lineWidth = 5;
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath();
+    ctx.arc(48,48,32,i*Math.PI/2+.19,i*Math.PI/2+1.38);
+    ctx.stroke();
+  }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
 }
 
 export function createEnemyAssets() {
-  const armor = new THREE.MeshStandardMaterial({
-    color: 0x3f484e,
-    roughness: 0.42,
-    metalness: 0.78,
-  });
-  const armorLight = new THREE.MeshStandardMaterial({
-    color: 0x7f898f,
-    roughness: 0.32,
-    metalness: 0.88,
-  });
-  const joint = new THREE.MeshStandardMaterial({
-    color: 0x161c20,
-    roughness: 0.58,
-    metalness: 0.58,
-  });
-  const polymer = new THREE.MeshStandardMaterial({
-    color: 0x242c31,
-    roughness: 0.78,
-    metalness: 0.2,
+  const proxy = new THREE.MeshBasicMaterial({ visible: false });
+  const plating = new THREE.MeshStandardMaterial({
+    vertexColors: true, color: 0xc4cbd3, roughness: .53, metalness: .43,
   });
   const red = new THREE.MeshStandardMaterial({
     color: 0x1a0406,
@@ -115,19 +108,6 @@ export function createEnemyAssets() {
     roughness: 0.22,
     metalness: 0.2,
     toneMapped: false,
-  });
-  const cyan = new THREE.MeshStandardMaterial({
-    color: 0x041014,
-    emissive: 0x54cfe8,
-    emissiveIntensity: 1.8,
-    roughness: 0.3,
-    metalness: 0.2,
-    toneMapped: false,
-  });
-  const gunmetal = new THREE.MeshStandardMaterial({
-    color: 0x353d42,
-    roughness: 0.34,
-    metalness: 0.9,
   });
   const alertTexture = makeAlertTexture();
   const alertMaterial = new THREE.SpriteMaterial({
@@ -148,10 +128,15 @@ export function createEnemyAssets() {
     blending: THREE.AdditiveBlending,
     toneMapped: false,
   });
+  const shadowGeometry = new THREE.CircleGeometry(.56, 24);
+  const shades = new Float32Array(shadowGeometry.attributes.position.count*4);
+  shades[3] = .78;
+  shadowGeometry.setAttribute('color', new THREE.BufferAttribute(shades, 4));
   const blobMaterial = new THREE.MeshBasicMaterial({
+    vertexColors: true,
     color: 0x000000,
     transparent: true,
-    opacity: 0.34,
+    opacity: 1,
     depthWrite: false,
   });
 
@@ -168,32 +153,21 @@ export function createEnemyAssets() {
     shoulder: box(0.17, 0.17, 0.28, 0.035),
     upperArm: box(0.1, 0.32, 0.12, 0.025),
     forearm: box(0.105, 0.28, 0.12, 0.025),
-    hand: box(0.08, 0.1, 0.1, 0.02),
     upperLeg: box(0.135, 0.4, 0.15, 0.025),
     lowerLeg: box(0.12, 0.38, 0.13, 0.02),
     foot: box(0.16, 0.1, 0.28, 0.02),
     knee: new THREE.SphereGeometry(0.065, 8, 6),
-    core: new THREE.CylinderGeometry(0.06, 0.06, 0.02, 12),
     backpack: box(0.36, 0.36, 0.16, 0.03),
-    antenna: new THREE.CylinderGeometry(0.008, 0.012, 0.32, 5),
-    gunBody: box(0.08, 0.1, 0.44, 0.015),
-    gunBarrel: new THREE.CylinderGeometry(0.012, 0.012, 0.26, 8),
-    vent: new THREE.BoxGeometry(0.16, 0.028, 0.02),
-    accent: new THREE.BoxGeometry(0.02, 0.18, 0.02),
   };
 
   return {
-    armor,
-    armorLight,
-    joint,
-    polymer,
+    proxy,
+    plating,
     red,
-    cyan,
-    gunmetal,
     alertMaterial,
     chargeMaterial,
     blobMaterial,
-    blobGeometry: new THREE.CircleGeometry(0.47, 16),
+    blobGeometry: shadowGeometry,
     geos,
   };
 }
@@ -316,7 +290,7 @@ export class Enemy {
   }
 
   _buildModel() {
-    const { armor, armorLight, joint, polymer, cyan, gunmetal, geos } = this.assets;
+    const { geos, proxy } = this.assets;
     const root = new THREE.Group();
     root.name = `SENTINEL-${this.spawn.id}`;
     root.scale.setScalar(this.roleConfig.scale);
@@ -325,136 +299,45 @@ export class Enemy {
     root.add(visual);
     this.visual = visual;
 
-    const pelvis = new THREE.Mesh(geos.pelvis, armor);
-    pelvis.position.y = 0.94;
-    pelvis.castShadow = true;
-    pelvis.userData.hitZone = 'body';
-    visual.add(pelvis);
-
-    const torso = new THREE.Mesh(geos.torso, armor);
-    torso.position.y = 1.28;
-    torso.castShadow = true;
-    torso.userData.hitZone = 'body';
-    visual.add(torso);
-
-    const chest = new THREE.Mesh(geos.chest, armorLight);
-    chest.position.set(0, 1.34, -0.17);
-    chest.castShadow = true;
-    chest.userData.hitZone = 'body';
-    visual.add(chest);
-
-    const chestVent = new THREE.Mesh(geos.vent, joint);
-    chestVent.position.set(0, 1.45, -0.235);
-    visual.add(chestVent);
-
-    const core = new THREE.Mesh(geos.core, this.coreMaterial);
-    core.rotation.x = Math.PI / 2;
-    core.position.set(0, 1.28, -0.24);
-    visual.add(core);
-
-    for (const x of [-0.21, 0.21]) {
-      const accent = new THREE.Mesh(geos.accent, cyan);
-      accent.position.set(x, 1.29, -0.18);
-      visual.add(accent);
-    }
-
-    const backpack = new THREE.Mesh(geos.backpack, joint);
-    backpack.position.set(0, 1.33, 0.23);
-    backpack.castShadow = true;
-    backpack.userData.hitZone = 'body';
-    visual.add(backpack);
-
-    const antenna = new THREE.Mesh(geos.antenna, armorLight);
-    antenna.position.set(0.14, 1.64, 0.18);
-    antenna.rotation.z = -0.18;
-    visual.add(antenna);
-    const antennaTip = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 5), this.visorMaterial);
-    antennaTip.position.set(0.17, 1.8, 0.18);
-    visual.add(antennaTip);
-
-    // Head group can track independently.
+    // Keep the original shot geometry on its animated pivots. Invisible
+    // materials skip rendering without changing Mesh.raycast or reset().
+    const hit = (parent, geo, zone, x, y, z) => {
+      const mesh = new THREE.Mesh(geo, proxy);
+      mesh.position.set(x, y, z);
+      mesh.userData.hitZone = zone;
+      parent.add(mesh);
+      return mesh;
+    };
+    hit(visual, geos.pelvis, 'body', 0, .94, 0);
+    hit(visual, geos.torso, 'body', 0, 1.28, 0);
+    hit(visual, geos.chest, 'body', 0, 1.34, -.17);
+    hit(visual, geos.backpack, 'body', 0, 1.33, .23);
     const head = new THREE.Group();
     head.position.y = 1.69;
     visual.add(head);
     this.head = head;
-
-    const skull = new THREE.Mesh(geos.head, armor);
-    skull.castShadow = true;
-    skull.userData.hitZone = 'head';
-    head.add(skull);
-
-    const visor = new THREE.Mesh(geos.visor, this.visorMaterial);
-    visor.position.set(0, 0.01, -0.155);
-    visor.userData.hitZone = 'head';
-    head.add(visor);
-
-    for (const x of [-0.065, 0.065]) {
-      const eye = new THREE.Mesh(geos.visorDot, this.visorMaterial);
-      eye.rotation.x = Math.PI / 2;
-      eye.position.set(x, 0.012, -0.17);
-      eye.userData.hitZone = 'head';
-      head.add(eye);
+    hit(head, geos.head, 'head', 0, 0, 0);
+    hit(head, geos.visor, 'head', 0, .01, -.155);
+    for (const x of [-.065, .065]) {
+      hit(head, geos.visorDot, 'head', x, .012, -.17).rotation.x = Math.PI / 2;
     }
 
-    // Shoulders and arms.
     for (const side of [-1, 1]) {
-      const shoulder = new THREE.Mesh(geos.shoulder, armorLight);
-      shoulder.position.set(side * 0.35, 1.45, 0);
-      shoulder.castShadow = true;
-      shoulder.userData.hitZone = 'limb';
-      visual.add(shoulder);
-
+      hit(visual, geos.shoulder, 'limb', side * .35, 1.45, 0);
       const arm = new THREE.Group();
-      arm.position.set(side * 0.36, 1.38, 0);
+      arm.position.set(side * .36, 1.38, 0);
       visual.add(arm);
-      const upper = new THREE.Mesh(geos.upperArm, polymer);
-      upper.position.y = -0.18;
-      upper.castShadow = true;
-      upper.userData.hitZone = 'limb';
-      arm.add(upper);
-      const elbow = new THREE.Mesh(geos.knee, joint);
-      elbow.position.y = -0.36;
-      arm.add(elbow);
-      const forearm = new THREE.Mesh(geos.forearm, armor);
-      forearm.position.y = -0.51;
-      forearm.castShadow = true;
-      forearm.userData.hitZone = 'limb';
-      arm.add(forearm);
-      const hand = new THREE.Mesh(geos.hand, joint);
-      hand.position.y = -0.69;
-      arm.add(hand);
-
-      // A narrow luminous seam breaks the dark silhouette and communicates
-      // the machine's facing even in unlit corners.
-      const seam = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.2, 0.01), cyan);
-      seam.position.set(side * 0.06, -0.18, -0.065);
-      arm.add(seam);
-
+      hit(arm, geos.upperArm, 'limb', 0, -.18, 0);
+      hit(arm, geos.forearm, 'limb', 0, -.51, 0);
       if (side === 1) this.rightArm = arm;
       else this.leftArm = arm;
     }
 
-    // Combat rifle held in both hands.
     const gun = new THREE.Group();
     gun.position.set(0.3, 1.17, -0.3);
     gun.rotation.x = 0.05;
     visual.add(gun);
-    const body = new THREE.Mesh(geos.gunBody, gunmetal);
-    body.castShadow = true;
-    gun.add(body);
-    const barrel = new THREE.Mesh(geos.gunBarrel, gunmetal);
-    barrel.rotation.x = Math.PI / 2;
-    barrel.position.z = -0.34;
-    gun.add(barrel);
-    const barrelTip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.08, 8), armorLight);
-    barrelTip.rotation.x = Math.PI / 2;
-    barrelTip.position.z = -0.49;
-    gun.add(barrelTip);
-    const gunLight = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.2), this.visorMaterial);
-    gunLight.position.set(0.05, 0.065, -0.06);
-    gun.add(gunLight);
     this.gun = gun;
-
     const muzzle = new THREE.Object3D();
     muzzle.position.set(0, 0, -0.55);
     gun.add(muzzle);
@@ -470,30 +353,17 @@ export class Enemy {
       const leg = new THREE.Group();
       leg.position.set(side * 0.16, 0.94, 0);
       visual.add(leg);
-      const upper = new THREE.Mesh(geos.upperLeg, polymer);
-      upper.position.y = -0.2;
-      upper.castShadow = true;
-      upper.userData.hitZone = 'limb';
-      leg.add(upper);
-      const knee = new THREE.Mesh(geos.knee, joint);
-      knee.position.y = -0.41;
-      knee.userData.hitZone = 'limb';
-      leg.add(knee);
-      const lower = new THREE.Mesh(geos.lowerLeg, armor);
-      lower.position.y = -0.61;
-      lower.castShadow = true;
-      lower.userData.hitZone = 'limb';
-      leg.add(lower);
-      const foot = new THREE.Mesh(geos.foot, joint);
-      foot.position.set(0, -0.84, -0.055);
-      foot.castShadow = true;
-      foot.userData.hitZone = 'limb';
-      leg.add(foot);
+      hit(leg, geos.upperLeg, 'limb', 0, -.2, 0);
+      hit(leg, geos.knee, 'limb', 0, -.41, 0);
+      hit(leg, geos.lowerLeg, 'limb', 0, -.61, 0);
+      hit(leg, geos.foot, 'limb', 0, -.84, -.055);
 
       if (side === 1) this.rightLeg = leg;
       else this.leftLeg = leg;
     }
 
+    this.armRig = [];
+    fitArmor(this);
     return root;
   }
 
@@ -577,6 +447,8 @@ export class Enemy {
     this.visorMaterial.emissiveIntensity = 3.4;
     this.coreMaterial.emissiveIntensity = 2.2;
     this.head.rotation.set(0, 0, 0);
+    this.launcher.position.z = 0;
+    this._poseArms(1, 0);
     for (const mesh of this.hitMeshes) mesh.visible = true;
   }
 
@@ -593,6 +465,7 @@ export class Enemy {
     if (!this.alive) return;
     this.walkPhase += dt * 0.7;
     this.visual.position.y = Math.sin(this.walkPhase) * 0.008;
+    this._poseArms(dt, 0);
     const idle = Math.sin(this.walkPhase * 0.55 + this.index) * 0.025;
     this.head.rotation.x = idle;
     this.visorMaterial.emissiveIntensity = 2.4 + Math.sin(performance.now() * 0.002 + this.index) * 0.25;
@@ -836,7 +709,7 @@ export class Enemy {
         this.charging = false;
         if (this.hasSight) {
           this.manager.fireProjectile(this, player);
-          this.audio.enemyShoot(this._panTo(player.position));
+          this.audio.enemyShoot(listenerPan(this.position, player), distance);
           this.muzzleFlash.material.opacity = 1;
         }
         this.shootCooldown = randomRange(...this.roleConfig.cooldown) / this.fireRateScale;
@@ -947,6 +820,25 @@ export class Enemy {
     this.walkPhase += dt * 1.2;
   }
 
+  _poseArms(dt, stride) {
+    const active = this.state === STATE.ATTACK;
+    const ready = this.state === STATE.CHASE || this.state === STATE.ALERT;
+    const kick = this.muzzleFlash.material.opacity;
+    const brace = this.charging ? .07 : 0;
+    this.launcher.position.z = damp(this.launcher.position.z, kick * .049, 27, dt);
+    for (const { shoulder, elbow, side } of this.armRig) {
+      const right = side > 0;
+      // Forward is -Z. The elbow folds up under the chest-mounted emitter.
+      const reach = active ? (right ? .37 : .14) + brace - kick*.12 :
+        (right ? .22 : .03 + stride*.54) + (ready ? .13 : 0);
+      const bend = active ? (right ? 1.56 : 1.68) : right ? 1.16 : ready ? .85 : .38;
+      shoulder.rotation.x = damp(shoulder.rotation.x, reach, 12, dt);
+      shoulder.rotation.z = damp(shoulder.rotation.z, active ? -side*.11 : side*.08, 10, dt);
+      elbow.rotation.x = damp(elbow.rotation.x, bend + kick*.14, 15, dt);
+      elbow.rotation.y = damp(elbow.rotation.y, active && !right ? -.87 : .08*side, 12, dt);
+    }
+  }
+
   _updateAnimation(dt, playerDistance) {
     const moving = this.state === STATE.CHASE || this.state === STATE.PATROL;
     const speed = this.state === STATE.CHASE
@@ -959,6 +851,10 @@ export class Enemy {
     const stride = moving ? Math.sin(this.walkPhase) * (speed > 2 ? 0.62 : 0.42) : 0;
     this.leftLeg.rotation.x = damp(this.leftLeg.rotation.x, stride, 12, dt);
     this.rightLeg.rotation.x = damp(this.rightLeg.rotation.x, -stride, 12, dt);
+    this._poseArms(dt, stride);
+    this.blobShadow.scale.x = 1 + Math.abs(stride)*.18;
+    this.blobShadow.scale.y = .86 + Math.abs(stride)*.55;
+    // Preserve the legacy limb trajectories for hitscan.
     this.leftArm.rotation.x = damp(this.leftArm.rotation.x, this.state === STATE.ATTACK ? -1.18 : -0.55 - stride * 0.25, 9, dt);
     this.rightArm.rotation.x = damp(this.rightArm.rotation.x, this.state === STATE.ATTACK ? -1.35 : -0.88, 9, dt);
 
@@ -1005,12 +901,6 @@ export class Enemy {
     }
   }
 
-  _panTo(position) {
-    const dx = position.x - this.position.x;
-    const dz = position.z - this.position.z;
-    return clamp(dx / (Math.abs(dz) + 1), -0.7, 0.7);
-  }
-
   takeDamage(amount, info = {}) {
     if (!this.alive) return { killed: false, damage: 0 };
     this.health = Math.max(0, this.health - amount);
@@ -1051,6 +941,7 @@ export class Enemy {
 
   _updateDeath(dt) {
     const t = clamp(this.deathTimer / 0.9, 0, 1);
+    this._poseArms(dt, 0);
     this.visual.rotation.x = damp(this.visual.rotation.x, 1.38, 4.2, dt);
     this.visual.rotation.z = damp(this.visual.rotation.z, 0.34, 3.2, dt);
     this.visual.position.y = damp(this.visual.position.y, -0.14, 3.5, dt);
@@ -1078,6 +969,7 @@ export class Enemy {
     this.visorMaterial.dispose();
     this.coreMaterial.dispose();
     this.muzzleMaterial.dispose();
+    this.chargeHalo.material.dispose();
     if (this.alertMarker) this.alertMarker.material.dispose();
     if (this.healthFillMat) this.healthFillMat.dispose();
     if (this.healthBarGroup) {
